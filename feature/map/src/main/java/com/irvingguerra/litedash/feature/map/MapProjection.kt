@@ -5,7 +5,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /** Cuánto se acuesta el mapa inclinado (grados). */
-private const val TILT_DEGREES = 80.0
+private const val DEFAULT_TILT_DEGREES = 60
 
 /** Hasta dónde se dibuja (en tamaños de la vista); inclinado es lo mínimo. */
 private const val REACH = 1.6f
@@ -47,6 +47,7 @@ internal class MapProjection {
     private var atY = 0f
     private var turn = Float.NaN
     private var tilt = 0f
+    private var tiltDegrees = DEFAULT_TILT_DEGREES
     private var density = 0f
 
     /**
@@ -64,12 +65,13 @@ internal class MapProjection {
     private var top = 0f
 
     /** Pone la vista y la cámara; false si nada cambió (la matriz ya es esa). */
-    fun set(width: Float, height: Float, atX: Float, atY: Float, turn: Float, tilt: Float, density: Float): Boolean {
+    fun set(width: Float, height: Float, atX: Float, atY: Float, turn: Float, tilt: Float, density: Float, tiltDegrees: Int = DEFAULT_TILT_DEGREES): Boolean {
+        val angle = tiltDegrees.coerceIn(45, 80)
         if (width == this.width && height == this.height && atX == this.atX && atY == this.atY && turn == this.turn &&
-            tilt == this.tilt && density == this.density
+            tilt == this.tilt && angle == this.tiltDegrees && density == this.density
         ) return false
         this.width = width; this.height = height; this.atX = atX; this.atY = atY
-        this.turn = turn; this.tilt = tilt; this.density = density
+        this.turn = turn; this.tilt = tilt; this.tiltDegrees = angle; this.density = density
         val r = Math.toRadians(turn.toDouble())
         val rc = cos(r).toFloat()
         val rs = sin(r).toFloat()
@@ -77,7 +79,7 @@ internal class MapProjection {
         val side = maxOf(width, height)
         fill(rotate, rc, -rs, atX - rc * atX + rs * atY, rs, rc, atY - rs * atX - rc * atY, 0f, 0f, 1f)
         if (tilt > 0f) {
-            val t = Math.toRadians(TILT_DEGREES * tilt.coerceAtMost(1f))
+            val t = Math.toRadians(angle * tilt.coerceIn(0f, 1f))
             val c = cos(t).toFloat()
             val s = sin(t).toFloat()
             val camera = maxOf(CAMERA_PX * density, CAMERA_PER_HEIGHT * height)
@@ -185,8 +187,8 @@ internal class MapProjection {
 
     companion object {
         /** Una ya puesta (para las pruebas y para quien la use una vez). */
-        fun of(width: Float, height: Float, atX: Float, atY: Float, turn: Float, tilt: Float, density: Float) =
-            MapProjection().apply { set(width, height, atX, atY, turn, tilt, density) }
+        fun of(width: Float, height: Float, atX: Float, atY: Float, turn: Float, tilt: Float, density: Float, tiltDegrees: Int = DEFAULT_TILT_DEGREES) =
+            MapProjection().apply { set(width, height, atX, atY, turn, tilt, density, tiltDegrees) }
     }
 }
 
