@@ -187,6 +187,7 @@ internal fun CarSettings(d: Dependencies) {
 @Composable
 private fun TripHistoryPanel(d: Dependencies) {
     val c = LocalColors.current
+    val locale = LocalConfiguration.current.locales[0]
     val trips by produceState<List<PastTrip>?>(null, d.trip) {
         value = withContext(Dispatchers.IO) { d.trip.past.since(0L) }
     }
@@ -202,11 +203,11 @@ private fun TripHistoryPanel(d: Dependencies) {
                 val date = remember(day.dayStart) {
                     java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(day.dayStart))
                 }
-                val km = String.format(java.util.Locale.getDefault(), "%.1f km", day.meters / 1000.0)
+                val km = String.format(locale, "%.1f km", day.meters / 1000.0)
                 val hours = day.movingMs / 3_600_000
                 val minutes = (day.movingMs / 60_000) % 60
                 Label(date, Typography.label, c.text)
-                Label("$km · ${day.trips} perjalanan · ${hours}j ${minutes}m · ${String.format(java.util.Locale.getDefault(), "%.0f", day.averageKmh)} km/j rata-rata", Typography.small, c.textMuted)
+                Label("$km · ${day.trips} perjalanan · ${hours}j ${minutes}m · ${String.format(locale, "%.0f", day.averageKmh)} km/j rata-rata", Typography.small, c.textMuted)
                 for (trip in saved.filter {
                     val cal = java.util.Calendar.getInstance().apply { timeInMillis = it.start }
                     val dayCal = java.util.Calendar.getInstance().apply { timeInMillis = day.dayStart }
