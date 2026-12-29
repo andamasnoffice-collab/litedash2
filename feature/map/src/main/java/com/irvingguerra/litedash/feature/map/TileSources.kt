@@ -202,7 +202,7 @@ class VectorTiles(
         if (realRoadDp <= 0f) {
             area(t.parks, palette.park)
             area(t.water, palette.water)
-            drawBuildings(canvas, t.buildings, z, keyY(origin), scale, path, fill, l, tp, r, b)
+            if (z >= 16) drawBuildings(canvas, t.buildings, keyZ(origin), keyY(origin), scale, path, fill, l, tp, r, b)
         }
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -231,11 +231,11 @@ class VectorTiles(
      * por lo que al ampliar una tesela padre la extrusión conserva su proporción en pantalla.
      */
     private fun drawBuildings(
-        canvas: Canvas, buildings: List<BuildingShape>, z: Int, tileY: Int, scale: Float,
+        canvas: Canvas, buildings: List<BuildingShape>, dataZoom: Int, tileY: Int, scale: Float,
         path: Path, fill: Paint, l: Float, tp: Float, r: Float, b: Float,
     ) {
         if (buildings.isEmpty()) return
-        val n = 1 shl z
+        val n = 1 shl dataZoom
         val latitude = atan(sinh(PI * (1.0 - 2.0 * tileY / n)))
         val metersPerTile = 40_075_016.686 * cos(latitude).coerceAtLeast(0.08) / n
         val night = luminance(palette.land) < 0.2
