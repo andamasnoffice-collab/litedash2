@@ -599,6 +599,7 @@ internal class MapFrame : ScreenPoint {
         lanes: LaneLayout? = null,
         marks: List<RoadMark> = emptyList(),
         crossings: List<CrossStreet> = emptyList(),
+        tiltDegrees: Int = 60,
     ) {
         if (density != arrowFor) {
             arrowFor = density
@@ -611,7 +612,7 @@ internal class MapFrame : ScreenPoint {
             arrowStroke = Stroke(2 * density)
             ringStroke = Stroke(2 * density)
         }
-        val turned = projection.set(width, height, atX, atY, turn, tilt, density)
+        val turned = projection.set(width, height, atX, atY, turn, tilt, density, tiltDegrees)
         if (turned) {
             matrix.setValues(projection.values)
             lean.setValues(projection.lean)
