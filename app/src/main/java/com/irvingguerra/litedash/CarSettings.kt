@@ -179,6 +179,7 @@ internal fun CarSettings(d: Dependencies) {
         if (d.obdModule) Label(stringResource(R.string.reminder_by_hours), Typography.small, LocalColors.current.textMuted)
     }
     if (tab == 2) ServiceDistanceCard(d)
+    if (tab == 2) SettingsCard("Pengingat berdasarkan odometer") { MileageServiceSettings(d) }
 }
 
 /** El auto elegido que gira (o el dibujo de fábrica), con lugar abajo para su sombra y su reflejo. */
