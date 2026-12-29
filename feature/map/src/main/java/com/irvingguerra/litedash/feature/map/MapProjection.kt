@@ -5,7 +5,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /** Cuánto se acuesta el mapa inclinado (grados). */
-private const val TILT_DEGREES = 60.0
+private const val TILT_DEGREES = 80.0
 
 /** Hasta dónde se dibuja (en tamaños de la vista); inclinado es lo mínimo. */
 private const val REACH = 1.6f
