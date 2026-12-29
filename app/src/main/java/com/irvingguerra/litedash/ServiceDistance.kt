@@ -147,8 +147,12 @@ internal fun parseDistanceM(text: String, miles: Boolean): Double? =
 class ServiceDistanceStore private constructor(context: Context) {
     private val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    /** Metros desde el último servicio. */
+    /** Metros desde el último servicio general. */
     var meters by mutableDoubleStateOf(p.getLong(KEY_M, 0L).toDouble())
+        private set
+
+    /** Odometer acumulado en metros; no se reinicia al marcar un servicio como hecho. */
+    var totalMeters by mutableDoubleStateOf(p.getLong(KEY_TOTAL_M, 0L).toDouble())
         private set
 
     var snoozeUntilM by mutableDoubleStateOf(p.getLong(KEY_SNOOZE, 0L).toDouble())
@@ -159,7 +163,18 @@ class ServiceDistanceStore private constructor(context: Context) {
         private set
 
     fun add(m: Double) {
-        if (m > 0.0) meters += m
+        if (m > 0.0 && m.isFinite()) {
+            meters += m
+            totalMeters += m
+        }
+    }
+
+    /** Corrección manual del odómetro total, en metros; el recorrido desde el último servicio no cambia. */
+    fun correctOdometer(m: Double) {
+        if (m >= 0.0 && m.isFinite()) {
+            totalMeters = m
+            save()
+        }
     }
 
     /** Llegó el contador del auto: suma lo que avanzó desde la lectura anterior. true = cambió algo que guardar. */
@@ -179,6 +194,7 @@ class ServiceDistanceStore private constructor(context: Context) {
 
     fun save() = p.edit {
         putLong(KEY_M, meters.roundToLong())
+        putLong(KEY_TOTAL_M, totalMeters.roundToLong())
         putLong(KEY_SNOOZE, snoozeUntilM.roundToLong())
         putInt(KEY_CAR_KM, carKm ?: -1)
     }
@@ -198,6 +214,7 @@ class ServiceDistanceStore private constructor(context: Context) {
     companion object {
         private const val FILE = "service_distance"
         private const val KEY_M = "m"
+        private const val KEY_TOTAL_M = "total_m"
         private const val KEY_SNOOZE = "snooze_until_m"
         private const val KEY_CAR_KM = "car_km"
 
