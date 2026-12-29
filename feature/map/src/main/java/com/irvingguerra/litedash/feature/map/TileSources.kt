@@ -165,7 +165,7 @@ class VectorTiles(
     private fun render(tile: VectorTile, key: Long, origin: Long): ImageBitmap {
         val z = keyZ(key)
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.RGB_565)
-        drawMinimal(Canvas(bitmap), tile, 1 shl (z - keyZ(origin)), pieceX(key, origin), pieceY(key, origin), z, keyDrop(key))
+        drawMinimal(Canvas(bitmap), tile, 1 shl (z - keyZ(origin)), pieceX(key, origin), pieceY(key, origin), z, keyDrop(key), keyZ(origin), keyY(origin))
         // Inclinado, lo lejano se dibuja mucho más chico: sin versiones reducidas, sus líneas delgadas titilan al avanzar.
         if (realRoadDp > 0f) bitmap.setHasMipMap(true)
         return bitmap.asImageBitmap()
@@ -176,7 +176,7 @@ class VectorTiles(
      * inclinado de [z] + [drop]: se verá 2^[drop] veces más grande, así que sus calles van con el grosor de ese zoom entre
      * 2^[drop] (antes iban con el de [z] y lo lejano se veía más ancho que lo cercano: #75).
      */
-    private fun drawMinimal(canvas: Canvas, t: VectorTile, sub: Int, sx: Int, sy: Int, z: Int, drop: Int = 0) {
+    private fun drawMinimal(canvas: Canvas, t: VectorTile, sub: Int, sx: Int, sy: Int, z: Int, drop: Int = 0, dataZoom: Int, tileY: Int) {
         canvas.drawColor(palette.land)
         val scale = sizePx.toFloat() * sub / t.extent
         canvas.translate(-sx * sizePx.toFloat(), -sy * sizePx.toFloat())
@@ -202,7 +202,7 @@ class VectorTiles(
         if (realRoadDp <= 0f) {
             area(t.parks, palette.park)
             area(t.water, palette.water)
-            if (z >= 16) drawBuildings(canvas, t.buildings, keyZ(origin), keyY(origin), path, fill, l, tp, r, b)
+            if (z >= 16) drawBuildings(canvas, t.buildings, dataZoom, tileY, path, fill, l, tp, r, b)
         }
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
