@@ -410,6 +410,48 @@ internal class MileageServiceStore(context: Context) {
         if (odometerMeters.isFinite() && odometerMeters >= 0.0) prefs.edit().putLong(service.key + "_last_m", odometerMeters.toLong()).apply()
     }
 }
+/** Pengingat kilometer independen untuk oli mesin, oli transmisi, dan servis AC. */
+@Composable
+internal fun MileageServiceSettings(d: Dependencies) {
+    val context = LocalContext.current
+    val store = remember { MileageServiceStore(context) }
+    val odometer = rememberServiceDistance().totalMeters
+    var revision by remember { mutableIntStateOf(0) }
+    val c = LocalColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (service in MileageService.entries) {
+            val status = remember(service, odometer, revision) { store.status(service, odometer) }
+            val title = when (service) {
+                MileageService.ENGINE_OIL -> "Oli mesin"
+                MileageService.TRANSMISSION_OIL -> "Oli transmisi / matic"
+                MileageService.AC_SERVICE -> "Servis AC"
+            }
+            Label(title, Typography.subtitle)
+            Label(
+                if (status.intervalKm == 0) "Pengingat nonaktif"
+                else if (status.isDue) "Sudah waktunya servis"
+                else "Sisa " + (status.remainingMeters / 1000.0).roundToInt() + " km",
+                Typography.small,
+                if (status.isDue) c.danger else c.textMuted,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                val intervals = when (service) {
+                    MileageService.ENGINE_OIL -> listOf(0, 5_000, 7_500, 10_000)
+                    MileageService.TRANSMISSION_OIL -> listOf(0, 20_000, 40_000, 60_000)
+                    MileageService.AC_SERVICE -> listOf(0, 10_000, 20_000, 40_000)
+                }
+                for (interval in intervals) Button(if (interval == 0) "Off" else (interval / 1000).toString() + "k", {
+                    store.setInterval(service, interval)
+                    revision++
+                }, primary = status.intervalKm == interval)
+            }
+            Button("Tandai selesai pada odometer sekarang", {
+                store.markDone(service, odometer)
+                revision++
+            }, primary = status.isDue)
+        }
+    }
+}
 /** Lo que falta para el servicio, para el widget Viaje: la distancia con su unidad y si ya toca. */
 internal class ServiceLeft(val distance: String, val due: Boolean)
 
