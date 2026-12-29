@@ -997,7 +997,10 @@ private fun MapLookOptions(look: MapLook, guideCarView: Boolean, set: (MapLook) 
     Label(stringResource(R.string.map_palette), Typography.label, c.textMuted)
     Segmented(
         listOf(
-            MapPalettes.FACTORY to stringResource(R.string.factory_look), MapPalettes.INTERFACE to stringResource(R.string.map_palette_interface),
+            MapPalettes.COLORFUL to "Colorful", MapPalettes.NATURAL to "Natural",
+            MapPalettes.MUTED to "Muted", MapPalettes.GRAYSCALE to "Grayscale",
+            MapPalettes.TONER to "Toner", MapPalettes.FACTORY to stringResource(R.string.factory_look),
+            MapPalettes.INTERFACE to stringResource(R.string.map_palette_interface),
             MapPalettes.CUSTOM to stringResource(R.string.map_palette_custom), MapPalettes.COAST to stringResource(R.string.map_palette_coast),
         ),
         look.palette,
