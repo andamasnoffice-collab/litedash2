@@ -20,7 +20,7 @@ private const val TOP_GAP = 0.08f
 private const val CAMERA_PX = 576f
 
 /** En vistas altas la cámara se aleja con el alto: el horizonte queda arriba de la vista en cualquier tamaño. */
-private const val CAMERA_PER_HEIGHT = 1.25f
+private const val CAMERA_PER_HEIGHT = 2.5f
 
 /**
  * Del plano del mapa a la pantalla de una vista de `width` × `height` px con tu posición en (`atX`, `atY`): gira
