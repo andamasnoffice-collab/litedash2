@@ -62,7 +62,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.material3.Slider
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.irvingguerra.litedash.core.ui.floatingGlass
@@ -946,16 +945,12 @@ private fun MapLookOptions(look: MapLook, guideCarView: Boolean, set: (MapLook) 
     // En 3D siempre va hacia donde vas y con el zoom de la velocidad: orientación y zoom son solo del mapa plano.
     if (look.tilted) {
         Label(stringResource(R.string.map_view_help), Typography.small, c.textMuted)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button("−", { set(look.copy(tiltDegrees = (look.tiltDegrees - 1).coerceAtLeast(45))) }, enabled = look.tiltDegrees > 45)
             Label("Inclinación personalizada: ${look.tiltDegrees}°", Typography.label, c.text)
+            Button("+", { set(look.copy(tiltDegrees = (look.tiltDegrees + 1).coerceAtMost(80))) }, enabled = look.tiltDegrees < 80)
         }
-        Slider(
-            value = look.tiltDegrees.toFloat(),
-            onValueChange = { set(look.copy(tiltDegrees = it.toInt().coerceIn(45, 80))) },
-            valueRange = 45f..80f,
-            steps = 34,
-        )
-        Label("45° · Suave                                      80° · Muy inclinada", Typography.small, c.textMuted)
+        Label("45° · Suave     |     60° · Normal     |     80° · Maksimal", Typography.small, c.textMuted)
     } else {
         Label(stringResource(R.string.map_orientation), Typography.label, c.textMuted)
         Segmented(
