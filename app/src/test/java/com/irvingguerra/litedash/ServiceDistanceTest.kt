@@ -54,6 +54,20 @@ class ServiceDistanceTest {
     }
 
     @Test
+    fun independentMileageRemindersUseTheirOwnLastServiceOdometer() {
+        val oil = MileageServiceStatus(MileageService.ENGINE_OIL, 5_000, 10_000_000L, 14_999_000.0)
+        assertEquals(1_000.0, oil.remainingMeters, 0.0)
+        assertFalse(oil.isDue)
+
+        val transmission = MileageServiceStatus(MileageService.TRANSMISSION_OIL, 40_000, 10_000_000L, 50_000_000.0)
+        assertTrue(transmission.isDue)
+        assertEquals(0.0, transmission.remainingMeters, 0.0)
+
+        val disabled = MileageServiceStatus(MileageService.AC_SERVICE, 0, 0L, 500_000_000.0)
+        assertFalse(disabled.isDue)
+    }
+
+    @Test
     fun theTypedDistanceIsInTheUsersUnit() {
         assertEquals(3_200_000.0, parseDistanceM("3200", miles = false)!!, 0.0)
         assertEquals(1_609_344.0, parseDistanceM("1000", miles = true)!!, 1.0)
