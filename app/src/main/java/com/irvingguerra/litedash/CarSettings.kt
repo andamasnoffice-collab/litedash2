@@ -180,6 +180,48 @@ internal fun CarSettings(d: Dependencies) {
     }
     if (tab == 2) ServiceDistanceCard(d)
     if (tab == 2) SettingsCard("Pengingat berdasarkan odometer") { MileageServiceSettings(d) }
+    if (tab == 2) TripHistoryPanel(d)
+}
+
+/** Historial local: resumen por día y detalle de cada viaje ya cerrado. */
+@Composable
+private fun TripHistoryPanel(d: Dependencies) {
+    val c = LocalColors.current
+    val trips by produceState<List<PastTrip>?>(null, d.trip) {
+        value = withContext(Dispatchers.IO) { d.trip.past.since(0L) }
+    }
+    SettingsCard("Historial de viajes") {
+        val saved = trips
+        if (saved == null) {
+            Label("Memuat riwayat perjalanan…", Typography.small, c.textMuted)
+        } else if (saved.isEmpty()) {
+            Label("Belum ada perjalanan tersimpan. Perjalanan akan muncul setelah memenuhi batas minimum pencatatan.", Typography.small, c.textMuted)
+        } else {
+            val summaries = remember(saved) { dailyTripSummaries(saved) }
+            for (day in summaries) {
+                val date = remember(day.dayStart) {
+                    java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(day.dayStart))
+                }
+                val km = String.format(java.util.Locale.getDefault(), "%.1f km", day.meters / 1000.0)
+                val hours = day.movingMs / 3_600_000
+                val minutes = (day.movingMs / 60_000) % 60
+                Label(date, Typography.label, c.text)
+                Label("$km · ${day.trips} perjalanan · ${hours}j ${minutes}m · ${String.format(java.util.Locale.getDefault(), "%.0f", day.averageKmh)} km/j rata-rata", Typography.small, c.textMuted)
+                for (trip in saved.filter {
+                    val cal = java.util.Calendar.getInstance().apply { timeInMillis = it.start }
+                    val dayCal = java.util.Calendar.getInstance().apply { timeInMillis = day.dayStart }
+                    cal.get(java.util.Calendar.YEAR) == dayCal.get(java.util.Calendar.YEAR) &&
+                        cal.get(java.util.Calendar.DAY_OF_YEAR) == dayCal.get(java.util.Calendar.DAY_OF_YEAR)
+                }) {
+                    val start = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(trip.start))
+                    val end = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(trip.end))
+                    val tripKm = String.format(java.util.Locale.getDefault(), "%.1f km", trip.meters / 1000.0)
+                    val mins = trip.movingMs / 60_000
+                    Label("  $start–$end · $tripKm · ${mins} menit bergerak", Typography.small, c.textMuted)
+                }
+            }
+        }
+    }
 }
 
 /** El auto elegido que gira (o el dibujo de fábrica), con lugar abajo para su sombra y su reflejo. */
