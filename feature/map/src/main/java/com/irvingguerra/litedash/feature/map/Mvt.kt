@@ -1,9 +1,9 @@
 package com.irvingguerra.litedash.feature.map
 
 /**
- * Lo poco que el mapa minimalista necesita de una tesela vectorial (formato Mapbox Vector Tile,
- * esquema OpenMapTiles): agua y parques (áreas), ríos (líneas), calles por tipo y sus
- * nombres. Todo lo demás (edificios, negocios, números de casa…) se salta sin leerlo. Coordenadas en unidades de [extent].
+ * Datos que LiteDash necesita de una tesela vectorial (formato Mapbox Vector Tile, esquema OpenMapTiles):
+ * agua, parques, huellas y alturas de edificios, ríos, calles por tipo y nombres. Negocios y números de casa
+ * se saltan sin leerlos. Coordenadas en unidades de [extent].
  */
 class VectorTile(
     val extent: Int,
@@ -200,7 +200,7 @@ private fun readLayer(p: Pbf): Layer? {
             EXTENT -> extent = p.varint().toInt()
             else -> p.skip(tag)
         }
-        // Las capas que no se usan no se leen (edificios, negocios, números de casa, límites…).
+        // Las capas que no se usan no se leen (negocios, números de casa, límites…).
         if (name.isNotEmpty() && name !in USED_LAYERS) return null
     }
     return Layer(name, extent, keys, values, features.map(::readFeature))
