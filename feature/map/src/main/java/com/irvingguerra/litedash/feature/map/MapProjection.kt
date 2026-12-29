@@ -19,7 +19,7 @@ private const val TOP_GAP = 0.08f
 /** La cámara de Android a 8 pulgadas (576 px a densidad 1): la perspectiva de siempre en pantallas bajas. */
 private const val CAMERA_PX = 576f
 
-/** En vistas altas la cámara se aleja con el alto: el horizonte queda arriba de la vista en cualquier tamaño. */
+/** La cámara se aleja proporcionalmente al alto para sostener la perspectiva de 60° sin cortar el horizonte. */
 private const val CAMERA_PER_HEIGHT = 2.5f
 
 /**
