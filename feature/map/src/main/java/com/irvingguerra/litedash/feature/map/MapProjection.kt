@@ -96,7 +96,10 @@ internal class MapProjection {
             fill(step, 1f, 0f, atX, 0f, 1f, atY, 0f, 0f, 1f)
             multiplyInto(step, m2, values)
             fill(lean, 1f, -atX * s / camera, atX * atY * s / camera, 0f, c - atY * s / camera, atY - c * atY + atY * atY * s / camera, 0f, -s / camera, 1f + atY * s / camera)
-            edge = atY - far * c / (1f + far * s / camera)
+            // Si la distancia calculada cabe en el rango, el borde coincide exactamente con TOP_GAP.
+            // Evita que el redondeo Float lo haga retroceder unas fracciones de píxel al inclinar casi al máximo.
+            edge = if (needed >= REACH * side && needed <= MAX_REACH * side) TOP_GAP * height
+                else atY - far * c / (1f + far * s / camera)
             top = edge.coerceAtLeast(0f)
         } else {
             far = REACH * side
