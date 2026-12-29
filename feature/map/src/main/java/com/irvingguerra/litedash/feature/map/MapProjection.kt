@@ -79,7 +79,7 @@ internal class MapProjection {
         val side = maxOf(width, height)
         fill(rotate, rc, -rs, atX - rc * atX + rs * atY, rs, rc, atY - rs * atX - rc * atY, 0f, 0f, 1f)
         if (tilt > 0f) {
-            val t = Math.toRadians(angle * tilt.coerceIn(0f, 1f))
+            val t = Math.toRadians(angle.toDouble() * tilt.coerceIn(0f, 1f).toDouble())
             val c = cos(t).toFloat()
             val s = sin(t).toFloat()
             val camera = maxOf(CAMERA_PX * density, CAMERA_PER_HEIGHT * height)
