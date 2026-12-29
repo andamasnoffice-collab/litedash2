@@ -46,6 +46,8 @@ data class MapLook(
      * ignora [orientation]. Con una ruta a la vista o mirando un lugar, plano.
      */
     val tilted: Boolean = false,
+    /** Ángulo máximo de la vista 3D; 60° conserva la perspectiva anterior. */
+    val tiltDegrees: Int = 60,
     /** Tu auto de espaldas en vez de la flecha (si hay un modelo bajado; si no, la flecha). El mapa gira hacia donde vas. */
     val car: Boolean = false,
     /** El tamaño de tu auto; Grande = el de siempre. */
@@ -70,6 +72,7 @@ data class MapLook(
         custom?.let { "$CUSTOM=" + (it and 0xFFFFFF).toString(16).padStart(6, '0') },
         "$FLOW=off".takeIf { !flow },
         "$VIEW=$TILT".takeIf { tilted },
+        "angle=$tiltDegrees".takeIf { tiltDegrees != 60 },
         "$YOU=$CAR".takeIf { car },
         carSize.takeIf { it != CarSize.LARGE }?.let { "$CAR_SIZE=${it.stored}" },
         guideZoom.takeIf { it != GuideZoom.NEAR }?.let { "$GUIDE=${it.stored}" },
@@ -117,6 +120,7 @@ data class MapLook(
                 custom = f[CUSTOM]?.toIntOrNull(16)?.takeIf { it in 0..0xFFFFFF },
                 flow = f[FLOW] != "off",
                 tilted = f[VIEW] == TILT,
+                tiltDegrees = f["angle"]?.toIntOrNull()?.coerceIn(45, 80) ?: 60,
                 car = f[YOU] == CAR,
                 carSize = CarSize.entries.firstOrNull { it.stored == f[CAR_SIZE] } ?: CarSize.LARGE,
                 guideZoom = GuideZoom.entries.firstOrNull { it.stored == f[GUIDE] } ?: GuideZoom.NEAR,
