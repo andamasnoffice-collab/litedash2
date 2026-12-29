@@ -187,7 +187,7 @@ internal fun CarSettings(d: Dependencies) {
 @Composable
 private fun TripHistoryPanel(d: Dependencies) {
     val c = LocalColors.current
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = LocalConfiguration.current.locale
     val trips by produceState<List<PastTrip>?>(null, d.trip) {
         value = withContext(Dispatchers.IO) { d.trip.past.since(0L) }
     }
