@@ -15,10 +15,15 @@ class VectorTile(
     val names: List<RoadName>,
     /** De un solo sentido, por [RoadTier.ordinal] y en el orden de [roads] (las de doble sentido llevan raya amarilla). */
     val oneway: List<BooleanArray> = roads.map { BooleanArray(it.size) },
+    /** Huellas de edificios y altura aproximada en metros para extrusión 3D. */
+    val buildings: List<BuildingShape> = emptyList(),
 )
 
 /** Una calle con nombre (capa `transportation_name`): su trazo y su tipo. */
 class RoadName(val name: String, val tier: RoadTier, val shape: Shape)
+
+/** Huella poligonal y altura extruida (metros sobre el terreno). */
+class BuildingShape(val shape: Shape, val heightMeters: Float)
 
 /** Una línea o un contorno: x, y, x, y… ([parts] = en qué punto empieza cada pedazo). */
 class Shape(val points: FloatArray, val parts: IntArray) {
@@ -61,6 +66,7 @@ fun parseVectorTile(data: ByteArray): VectorTile? {
     val water = ArrayList<Shape>()
     val parks = ArrayList<Shape>()
     val rivers = ArrayList<Shape>()
+    val buildings = ArrayList<BuildingShape>()
     val roads = List(RoadTier.entries.size) { ArrayList<Shape>() }
     val oneway = List(RoadTier.entries.size) { ArrayList<Boolean>() }
     val names = ArrayList<RoadName>()
@@ -86,6 +92,17 @@ fun parseVectorTile(data: ByteArray): VectorTile? {
                     val subclassKey = layer.keys.indexOf("subclass")
                     layer.features.forEach { f ->
                         if (f.type == POLYGON && (f.value(layer, subclassKey) == "park" || f.value(layer, classKey) == "wood")) parks += f.shape()
+                    }
+                }
+                "building" -> {
+                    val heightKey = layer.keys.indexOf("render_height").takeIf { it >= 0 } ?: layer.keys.indexOf("height")
+                    val minHeightKey = layer.keys.indexOf("render_min_height").takeIf { it >= 0 } ?: layer.keys.indexOf("min_height")
+                    layer.features.forEach { f ->
+                        if (f.type != POLYGON) return@forEach
+                        val height = f.value(layer, heightKey)?.toFloatOrNull()?.takeIf { it.isFinite() } ?: 8f
+                        val minHeight = f.value(layer, minHeightKey)?.toFloatOrNull()?.takeIf { it.isFinite() } ?: 0f
+                        val visibleHeight = (height - minHeight).coerceIn(2f, 180f)
+                        buildings += BuildingShape(f.shape(), visibleHeight)
                     }
                 }
                 "waterway" -> layer.features.forEach { f -> if (f.type == LINE && f.value(layer, classKey) in RIVERS) rivers += f.shape() }
@@ -119,11 +136,11 @@ fun parseVectorTile(data: ByteArray): VectorTile? {
     }
     if (layers == 0 && data.isNotEmpty()) return null
     return VectorTile(
-        extent, water, parks, rivers, roads, names, oneway.map { it.toBooleanArray() },
+        extent, water, parks, rivers, roads, names, oneway.map { it.toBooleanArray() }, buildings,
     )
 }
 
-private val USED_LAYERS = setOf("water", "landcover", "waterway", "transportation", "transportation_name")
+private val USED_LAYERS = setOf("water", "landcover", "building", "waterway", "transportation", "transportation_name")
 private val RIVERS = setOf("river", "canal")
 
 private class Layer(val name: String, val extent: Int, val keys: List<String>, val values: List<String?>, val features: List<Feature>)
