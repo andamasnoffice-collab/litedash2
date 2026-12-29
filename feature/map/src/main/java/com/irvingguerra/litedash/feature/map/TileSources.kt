@@ -202,7 +202,7 @@ class VectorTiles(
         if (realRoadDp <= 0f) {
             area(t.parks, palette.park)
             area(t.water, palette.water)
-            if (z >= 16) drawBuildings(canvas, t.buildings, keyZ(origin), keyY(origin), scale, path, fill, l, tp, r, b)
+            if (z >= 16) drawBuildings(canvas, t.buildings, keyZ(origin), keyY(origin), path, fill, l, tp, r, b)
         }
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -231,7 +231,7 @@ class VectorTiles(
      * por lo que al ampliar una tesela padre la extrusión conserva su proporción en pantalla.
      */
     private fun drawBuildings(
-        canvas: Canvas, buildings: List<BuildingShape>, dataZoom: Int, tileY: Int, scale: Float,
+        canvas: Canvas, buildings: List<BuildingShape>, dataZoom: Int, tileY: Int,
         path: Path, fill: Paint, l: Float, tp: Float, r: Float, b: Float,
     ) {
         if (buildings.isEmpty()) return
@@ -245,7 +245,7 @@ class VectorTiles(
         fill.style = Paint.Style.FILL
         for (building in buildings) {
             val shape = building.shape
-            if (!shape.touches(l, tp - 40f, r, b)) continue
+            if (!shape.touches(l, tp - 90f, r, b)) continue
             val rise = (building.heightMeters.coerceIn(2f, 180f) / metersPerTile * 4096.0)
                 .toFloat().coerceIn(0.8f, 90f)
             // Dos caras laterales con sombreado y una cubierta desplazada hacia el horizonte.
