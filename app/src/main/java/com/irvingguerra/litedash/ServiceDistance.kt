@@ -382,6 +382,34 @@ internal fun ServiceDistanceCard(d: Dependencies) {
     }
 }
 
+/** Perawatan berbasis odometer total, terpisah untuk setiap jenis servis. */
+internal enum class MileageService(val key: String, val defaultIntervalKm: Int) {
+    ENGINE_OIL("engine_oil", 5_000),
+    TRANSMISSION_OIL("transmission_oil", 40_000),
+    AC_SERVICE("ac_service", 20_000),
+}
+
+internal data class MileageServiceStatus(val service: MileageService, val intervalKm: Int, val lastServiceMeters: Long, val currentOdometerMeters: Double) {
+    val dueMeters: Double get() = lastServiceMeters + intervalKm.coerceAtLeast(0) * 1000.0
+    val remainingMeters: Double get() = (dueMeters - currentOdometerMeters).coerceAtLeast(0.0)
+    val isDue: Boolean get() = intervalKm > 0 && currentOdometerMeters >= dueMeters
+}
+
+/** Penyimpanan tiap interval dan odometer saat servis terakhir. */
+internal class MileageServiceStore(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("mileage_service_reminders", Context.MODE_PRIVATE)
+    fun status(service: MileageService, odometerMeters: Double): MileageServiceStatus {
+        val interval = prefs.getInt(service.key + "_interval_km", service.defaultIntervalKm).coerceIn(0, 200_000)
+        val last = prefs.getLong(service.key + "_last_m", 0L).coerceAtLeast(0L)
+        return MileageServiceStatus(service, interval, last, odometerMeters.coerceAtLeast(0.0))
+    }
+    fun setInterval(service: MileageService, intervalKm: Int) {
+        prefs.edit().putInt(service.key + "_interval_km", intervalKm.coerceIn(0, 200_000)).apply()
+    }
+    fun markDone(service: MileageService, odometerMeters: Double) {
+        if (odometerMeters.isFinite() && odometerMeters >= 0.0) prefs.edit().putLong(service.key + "_last_m", odometerMeters.toLong()).apply()
+    }
+}
 /** Lo que falta para el servicio, para el widget Viaje: la distancia con su unidad y si ya toca. */
 internal class ServiceLeft(val distance: String, val due: Boolean)
 
