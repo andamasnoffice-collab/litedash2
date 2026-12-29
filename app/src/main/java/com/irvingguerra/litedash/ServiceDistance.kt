@@ -243,7 +243,10 @@ private fun rememberServiceDistance(): ServiceDistanceStore {
  */
 @Composable
 fun ServiceDistanceEffect(d: Dependencies) {
-    val on = d.prefs.serviceKm > 0
+    val context = LocalContext.current
+    val mileageReminders = remember { MileageServiceStore(context) }
+    val hasMileageReminder = MileageService.entries.any { mileageReminders.status(it, 0.0).intervalKm > 0 }
+    val on = d.prefs.serviceKm > 0 || hasMileageReminder
     val obd = rememberObd(d, on)
     if (!on) return
     val store = rememberServiceDistance()
