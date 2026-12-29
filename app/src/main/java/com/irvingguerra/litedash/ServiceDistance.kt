@@ -437,16 +437,20 @@ internal fun MileageServiceSettings(d: Dependencies) {
                 Typography.small,
                 if (status.isDue) c.danger else c.textMuted,
             )
+            var customInterval by remember(service, revision) { mutableStateOf(status.intervalKm.takeIf { it > 0 }?.toString().orEmpty()) }
+            TextInput(customInterval, { customInterval = it.filter(Char::isDigit).take(6) }, "Interval sendiri (km)", Modifier.width(180.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                val intervals = when (service) {
-                    MileageService.ENGINE_OIL -> listOf(0, 5_000, 7_500, 10_000)
-                    MileageService.TRANSMISSION_OIL -> listOf(0, 20_000, 40_000, 60_000)
-                    MileageService.AC_SERVICE -> listOf(0, 10_000, 20_000, 40_000)
-                }
-                for (interval in intervals) Button(if (interval == 0) "Off" else (interval / 1000).toString() + "k", {
-                    store.setInterval(service, interval)
+                Button("Simpan interval", {
+                    val value = customInterval.toIntOrNull()
+                    if (value != null && value in 1..200_000) {
+                        store.setInterval(service, value)
+                        revision++
+                    }
+                }, primary = customInterval.toIntOrNull() in 1..200_000)
+                Button("Nonaktifkan", {
+                    store.setInterval(service, 0)
                     revision++
-                }, primary = status.intervalKm == interval)
+                }, primary = status.intervalKm == 0)
             }
             Button("Tandai selesai pada odometer sekarang", {
                 store.markDone(service, odometer)
