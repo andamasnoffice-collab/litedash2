@@ -43,6 +43,27 @@ class TripHistoryTest {
     }
 
     @Test
+    fun dailySummariesCombineDistanceMovingTimeAndWeightedAverage() {
+        val zone = java.util.TimeZone.getTimeZone("UTC")
+        val day = java.util.Calendar.getInstance(zone).apply {
+            set(2026, java.util.Calendar.DECEMBER, 29, 8, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val trips = listOf(
+            PastTrip(day, day + 1_800_000, 10_000, 1_800_000),
+            PastTrip(day + 3_600_000, day + 5_400_000, 20_000, 3_600_000),
+            PastTrip(day - 86_400_000, day - 85_000_000, 5_000, 1_000_000),
+        )
+        val summaries = dailyTripSummaries(trips, zone)
+        assertEquals(2, summaries.size)
+        assertEquals(2, summaries[0].trips)
+        assertEquals(30_000L, summaries[0].meters)
+        assertEquals(5_400_000L, summaries[0].movingMs)
+        assertEquals(20.0, summaries[0].averageKmh, 0.001)
+        assertEquals(1, summaries[1].trips)
+    }
+
+    @Test
     fun tireReadingsGoByTheHour() {
         val hour = 3_600_000L
         val samples = listOf(TireSample(10 * hour + 1, 230f), TireSample(10 * hour + 60_000, 232f), TireSample(12 * hour + 5, 228.44f))
