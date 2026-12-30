@@ -1,13 +1,11 @@
 package com.irvingguerra.litedash.feature.map
 
 import android.content.Context
-import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.offline.OfflineManager
 import org.maplibre.android.offline.OfflineRegion
 import org.maplibre.android.offline.OfflineRegionStatus
 import org.maplibre.android.offline.OfflineTilePyramidRegionDefinition
-import org.maplibre.android.util.TileServerOptions
 import org.json.JSONObject
 
 /**
@@ -93,7 +91,7 @@ class VersaTilesOfflineStore(context: Context) {
                     }
 
                     override fun onError(error: org.maplibre.android.offline.OfflineRegionError) {
-                        onError(error.message ?: "Gagal mengunduh wilayah offline.")
+                        onError(error.message.ifBlank { "Gagal mengunduh wilayah offline." })
                     }
 
                     override fun mapboxTileCountLimitExceeded(limit: Long) {
@@ -112,20 +110,21 @@ class VersaTilesOfflineStore(context: Context) {
 
     fun listRegions(onResult: (List<RegionInfo>) -> Unit, onError: (String) -> Unit) {
         manager.listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {
-            override fun onList(regions: Array<OfflineRegion>) {
-                if (regions.isEmpty()) {
+            override fun onList(regions: Array<OfflineRegion>?) {
+                val availableRegions = regions.orEmpty()
+                if (availableRegions.isEmpty()) {
                     onResult(emptyList())
                     return
                 }
                 val results = mutableListOf<RegionInfo>()
-                var remaining = regions.size
-                regions.forEach { region ->
+                var remaining = availableRegions.size
+                availableRegions.forEach { region ->
                     val metadata = runCatching {
                         JSONObject(String(region.metadata, Charsets.UTF_8)).optString("name", "Wilayah ${region.id}")
                     }.getOrDefault("Wilayah ${region.id}")
                     region.getStatus(object : OfflineRegion.OfflineRegionStatusCallback {
-                        override fun onStatus(status: OfflineRegionStatus) {
-                            results += RegionInfo(
+                        override fun onStatus(status: OfflineRegionStatus?) {
+                            if (status != null) results += RegionInfo(
                                 id = region.id,
                                 name = metadata,
                                 isComplete = status.isComplete,
@@ -138,7 +137,7 @@ class VersaTilesOfflineStore(context: Context) {
                             if (remaining == 0) onResult(results.sortedBy { it.name.lowercase() })
                         }
 
-                        override fun onError(error: String) {
+                        override fun onError(error: String?) {
                             remaining--
                             if (remaining == 0) onResult(results.sortedBy { it.name.lowercase() })
                         }
@@ -160,8 +159,8 @@ class VersaTilesOfflineStore(context: Context) {
 
     fun delete(regionId: Long, onDeleted: () -> Unit, onError: (String) -> Unit) {
         manager.listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {
-            override fun onList(regions: Array<OfflineRegion>) {
-                val region = regions.firstOrNull { it.id == regionId }
+            override fun onList(regions: Array<OfflineRegion>?) {
+                val region = regions.orEmpty().firstOrNull { it.id == regionId }
                 if (region == null) {
                     onError("Wilayah offline tidak ditemukan.")
                     return
@@ -179,8 +178,8 @@ class VersaTilesOfflineStore(context: Context) {
 
     private fun updateRegion(regionId: Long, state: Int, onError: (String) -> Unit) {
         manager.listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {
-            override fun onList(regions: Array<OfflineRegion>) {
-                val region = regions.firstOrNull { it.id == regionId }
+            override fun onList(regions: Array<OfflineRegion>?) {
+                val region = regions.orEmpty().firstOrNull { it.id == regionId }
                 if (region == null) {
                     onError("Wilayah offline tidak ditemukan.")
                     return
