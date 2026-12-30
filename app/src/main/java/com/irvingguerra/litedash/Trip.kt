@@ -548,11 +548,11 @@ private fun maintenanceLabel(symbol: String, service: MileageService, store: Mil
 
 /** Resumen de todos los viajes finalizados desde medianoche local; la lectura del archivo nunca bloquea UI. */
 @Composable
-private fun rememberTodayTrips(trip: TripRepository): List<PastTrip>? {
+private fun rememberTodayTrips(trip: TripRepository, sessionStart: Long): List<PastTrip>? {
     val now = remember { System.currentTimeMillis() }
     val calendar = remember(now) { java.util.Calendar.getInstance().apply { timeInMillis = now; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) } }
     val since = calendar.timeInMillis
-    val trips by produceState<List<PastTrip>?>(null, trip, since) {
+    val trips by produceState<List<PastTrip>?>(null, trip, since, sessionStart) {
         value = withContext(Dispatchers.IO) { trip.historySince(since) }
     }
     return trips
@@ -580,7 +580,7 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
     val shownStart = trip.startedAt.takeIf { it > 0L }?.let { tripClock(System.currentTimeMillis() - SystemClock.elapsedRealtime() + it) }
     val shownService = if (service) rememberServiceLeft(d) else null
     val maintenance = rememberTripMaintenance(d, oil, transmissionOil, ac)
-    val todayTrips = rememberTodayTrips(trip)
+    val todayTrips = rememberTodayTrips(trip, trip.startedAt)
     val dailyMeters = todayTrips?.sumOf { it.meters.toLong() } ?: 0L
     val dailyMovingMs = todayTrips?.sumOf { it.movingMs } ?: 0L
     val dailyAverage = if (dailyMovingMs > 0L) dailyMeters.toDouble() / dailyMovingMs * 3_600.0 else 0.0
