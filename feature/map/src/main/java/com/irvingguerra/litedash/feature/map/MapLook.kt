@@ -17,6 +17,9 @@ enum class GuideZoom(val stored: String, val drop: Int) { NEAR("near", 0), MID("
 /** Qué tan grande va tu auto en el mapa (D#147): [scale] de lo que mide de fábrica ([markerWidthDp]). */
 enum class CarSize(val stored: String, val scale: Float) { SMALL("small", 0.5f), MEDIUM("medium", 0.75f), LARGE("large", 1f) }
 
+/** Fuente visual del mapa: OpenMaps (renderer actual) o VersaTiles (MapLibre). */
+enum class MapProvider(val stored: String) { OPENMAPS("openmaps"), VERSATILES("versatiles") }
+
 /** Los colores: como el tema de LiteDash (día y noche), o siempre claros u oscuros. */
 enum class MapStyle(val stored: String) { THEME("theme"), LIGHT("light"), DARK("dark") }
 
@@ -33,6 +36,8 @@ enum class MapPalettes(val stored: String) { FACTORY("factory"), COLORFUL("color
  */
 @Immutable
 data class MapLook(
+    /** Fuente elegida por el usuario; sin conexión siempre se resuelve a OpenMaps. */
+    val provider: MapProvider = MapProvider.OPENMAPS,
     val orientation: MapOrientation = MapOrientation.NORTH,
     val zoom: MapZoom = MapZoom.AUTO,
     val style: MapStyle = MapStyle.THEME,
@@ -65,6 +70,7 @@ data class MapLook(
     }
 
     fun encode(): String = listOfNotNull(
+        provider.takeIf { it != MapProvider.OPENMAPS }?.let { "$PROVIDER=${it.stored}" },
         orientation.takeIf { it != MapOrientation.NORTH }?.let { "$ORIENTATION=${it.stored}" },
         zoom.takeIf { it != MapZoom.AUTO }?.let { "$ZOOM=${it.stored}" },
         style.takeIf { it != MapStyle.THEME }?.let { "$STYLE=${it.stored}" },
@@ -93,6 +99,7 @@ data class MapLook(
     }
 
     companion object {
+        private const val PROVIDER = "provider"
         private const val ORIENTATION = "orientation"
         private const val ZOOM = "zoom"
         private const val STYLE = "style"
@@ -113,6 +120,7 @@ data class MapLook(
         fun parse(data: String): MapLook {
             val f = data.split(';').mapNotNull { part -> part.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
             return MapLook(
+                provider = MapProvider.entries.firstOrNull { it.stored == f[PROVIDER] } ?: MapProvider.OPENMAPS,
                 orientation = MapOrientation.entries.firstOrNull { it.stored == f[ORIENTATION] } ?: MapOrientation.NORTH,
                 zoom = MapZoom.entries.firstOrNull { it.stored == f[ZOOM] } ?: MapZoom.AUTO,
                 style = MapStyle.entries.firstOrNull { it.stored == f[STYLE] } ?: MapStyle.THEME,
