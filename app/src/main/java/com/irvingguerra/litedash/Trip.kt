@@ -156,6 +156,9 @@ class TripRepository(private val context: Context, private val bus: VehicleBus) 
     // Primero el interruptor: tocar [past] abre el historial (y su hilo) aunque esté apagado.
     private fun history() = if (keepsHistory()) past else null
 
+    /** Histori perjalanan sejak waktu lokal yang diminta; null bila penyimpanan riwayat dimatikan. */
+    internal fun historySince(since: Long): List<PastTrip>? = history()?.since(since)
+
     /** Reloj de arranque de la última vez que se anotó el viaje en curso (para no escribir en cada punto del GPS). */
     private var keptAt = 0L
 
