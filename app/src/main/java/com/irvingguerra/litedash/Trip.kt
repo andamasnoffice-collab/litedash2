@@ -518,6 +518,29 @@ fun rememberTripStats(trip: TripRepository, miles: Boolean): TripStats {
     )
 }
 
+/** Recordatorios compactos e independientes de mantenimiento para el widget Viaje. */
+@Composable
+private fun rememberTripMaintenance(d: Dependencies, oil: Boolean, transmissionOil: Boolean, ac: Boolean): List<String> {
+    val context = LocalContext.current
+    val store = remember { MileageServiceStore(context) }
+    val odometer = rememberServiceDistance().totalMeters
+    val miles = d.prefs.units.miles
+    val unit = if (miles) "mi" else "km"
+    return buildList {
+        if (oil) add(maintenanceLabel("🛢", MileageService.ENGINE_OIL, store, odometer, unit, miles))
+        if (transmissionOil) add(maintenanceLabel("⚙", MileageService.TRANSMISSION_OIL, store, odometer, unit, miles))
+        if (ac) add(maintenanceLabel("❄", MileageService.AC_SERVICE, store, odometer, unit, miles))
+    }
+}
+
+private fun maintenanceLabel(symbol: String, service: MileageService, store: MileageServiceStore, odometer: Double, unit: String, miles: Boolean): String {
+    val status = store.status(service, odometer)
+    if (status.intervalKm <= 0) return "$symbol —"
+    val remaining = status.remainingMeters / 1000.0 / (if (miles) 1.609344 else 1.0)
+    val value = if (status.isDue) "DUE" else String.format(java.util.Locale.getDefault(), "%.0f", remaining)
+    return "$symbol $value $unit"
+}
+
 /**
  * Pieza Viaje: solo lo del viaje (la velocidad ya está en el velocímetro y la carretera): la
  * distancia en grande, el tiempo, la velocidad promedio y el rumbo. Sin permiso, el botón para activarla.
