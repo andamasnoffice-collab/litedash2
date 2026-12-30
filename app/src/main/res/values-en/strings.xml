@@ -1076,4 +1076,5 @@
     <string name="service_distance_since">Driven since the last service</string>
     <string name="service_distance_due">Service is due (mileage)</string>
     <string name="service_distance_done_question">Mark the service as done? The distance to the next one starts over.</string>
+    <string name="option_lyrics">Show lyrics</string>
 </resources>
