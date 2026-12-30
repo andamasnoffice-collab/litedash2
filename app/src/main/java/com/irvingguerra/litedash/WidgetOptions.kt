@@ -62,6 +62,7 @@ object WidgetFlags {
 
     /** Las ondas del widget Música ("waves=wave|bars|blocks|sand"). De fábrica sin ondas: no se escribe. */
     const val WAVES = "waves"
+    const val LYRICS = "lyrics"
     const val NAME = "name"
     const val BUTTONS = "buttons"
     const val NUMBER = "number"
@@ -273,6 +274,7 @@ private fun WidgetOptionRows(d: Dependencies, tile: Tile, apps: List<App>, onPic
                     { d.dashboard.setData(tile.id, WidgetFlags.put(tile.data, WidgetFlags.WAVES, it.ifEmpty { null })) },
                 )
                 Label(stringResource(R.string.option_waves_help), Typography.small, c.textMuted)
+                FlagRow(d, tile, WidgetFlags.LYRICS, R.string.option_lyrics)
             }
         }
         TileTypes.VOLUME -> {
