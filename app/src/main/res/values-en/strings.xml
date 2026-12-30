@@ -1093,4 +1093,8 @@
     <string name="trip_tab_distance">Distance: %1$s</string>
     <string name="trip_tab_duration">Driving time: %1$s</string>
     <string name="trip_tab_average">Average speed: %1$s</string>
+    <string name="map_provider">Map source</string>
+    <string name="map_provider_openmaps">OpenMaps</string>
+    <string name="map_provider_versatiles">VersaTiles</string>
+    <string name="map_provider_help">Offline, OpenMaps is selected automatically. VersaTiles tiles are kept on this device.</string>
 </resources>
