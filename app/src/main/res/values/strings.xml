@@ -1128,5 +1128,5 @@
     <string name="map_provider">Fuente del mapa</string>
     <string name="map_provider_openmaps">OpenMaps</string>
     <string name="map_provider_versatiles">VersaTiles</string>
-    <string name="map_provider_help">Sin conexión se usa OpenMaps automáticamente. VersaTiles conserva los mosaicos descargados en el dispositivo.</string>
+    <string name="map_provider_help">Sin conexión se usa OpenMaps automáticamente. La fuente elegida se usa cuando vuelve la conexión.</string>
 </resources>
