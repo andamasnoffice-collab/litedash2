@@ -1112,4 +1112,6 @@
     <string name="trip_oil">Oli mesin</string>
     <string name="trip_trans_oil">Oli transmisi / matic</string>
     <string name="trip_ac">Servis AC</string>
+    <string name="trip_today_summary">Hari ini: %1$s · %2$d perjalanan · rata-rata %3$s</string>
+    <string name="trip_today_item">%1$s–%2$s · %3$s · rata-rata %4$s</string>
 </resources>
