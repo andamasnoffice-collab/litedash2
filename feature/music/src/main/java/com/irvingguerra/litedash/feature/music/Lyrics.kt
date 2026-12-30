@@ -24,9 +24,9 @@ import java.net.URLEncoder
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 
-private data class LyricLine(val atMs: Long, val text: String)
-private data class LyricsResult(val lines: List<LyricLine>, val plain: String)
-private val lyricCache = ConcurrentHashMap<String, LyricsResult?>()
+internal data class LyricLine(val atMs: Long, val text: String)
+internal data class LyricsResult(val lines: List<LyricLine>, val plain: String)
+private val lyricCache = ConcurrentHashMap<String, LyricsResult>()
 
 @Composable
 internal fun rememberLyrics(song: Song?, enabled: Boolean): LyricsResult? {
@@ -39,7 +39,7 @@ internal fun rememberLyrics(song: Song?, enabled: Boolean): LyricsResult? {
         lyricCache[key]?.let { result = it; loading = false; return@LaunchedEffect }
         loading = true
         val found = withContext(Dispatchers.IO) { fetchLyrics(song.title, song.artist) }
-        lyricCache[key] = found
+        if (found != null) lyricCache[key] = found
         result = found
         loading = false
     }
