@@ -29,6 +29,13 @@ enum class MapStyle(val stored: String) { THEME("theme"), LIGHT("light"), DARK("
  */
 enum class MapPalettes(val stored: String) { FACTORY("factory"), COLORFUL("colorful"), NATURAL("natural"), MUTED("muted"), GRAYSCALE("grayscale"), TONER("toner"), INTERFACE("interface"), CUSTOM("custom"), COAST("coast") }
 
+/** VersaTiles is an online renderer; without connectivity, keep the existing offline OpenMaps renderer. */
+fun effectiveMapProvider(preferred: MapProvider, online: Boolean): MapProvider =
+    if (online) preferred else MapProvider.OPENMAPS
+
+/** Official VersaTiles colorful style, rendered by MapLibre Native. */
+const val VERSATILES_STYLE_URL = "https://tiles.versatiles.org/assets/styles/colorful/style.json"
+
 /**
  * Cómo se ve el widget Mapa; se guarda en su `Tile.data` como "orientation=heading;zoom=mid…".
  * Lo de fábrica (orientación y zoom automáticos, como el tema) no se escribe. El «detail» de
