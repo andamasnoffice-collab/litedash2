@@ -49,7 +49,7 @@ class VersaTilesOfflineStore(context: Context) {
         maxZoom: Double = 16.0,
         onCreated: (Long) -> Unit,
         onProgress: (Progress) -> Unit = {},
-        onError: (String) -> Unit,
+        onFailure: (String) -> Unit,
     ) {
         require(name.isNotBlank()) { "Nama wilayah wajib diisi." }
         require(north in -85.0..85.0 && south in -85.0..85.0 && north >= south) {
@@ -91,11 +91,11 @@ class VersaTilesOfflineStore(context: Context) {
                     }
 
                     override fun onError(error: org.maplibre.android.offline.OfflineRegionError) {
-                        onError(error.message.ifBlank { "Gagal mengunduh wilayah offline." })
+                        onFailure(error.message.ifBlank { "Gagal mengunduh wilayah offline." })
                     }
 
                     override fun mapboxTileCountLimitExceeded(limit: Long) {
-                        onError("Batas jumlah tile offline MapLibre tercapai ($limit). Perkecil wilayah atau rentang zoom.")
+                        onFailure("Batas jumlah tile offline MapLibre tercapai ($limit). Perkecil wilayah atau rentang zoom.")
                     }
                 })
                 region.setDownloadState(OfflineRegion.STATE_ACTIVE)
@@ -103,12 +103,12 @@ class VersaTilesOfflineStore(context: Context) {
             }
 
             override fun onError(error: String) {
-                onError(error)
+                onFailure(error)
             }
         })
     }
 
-    fun listRegions(onResult: (List<RegionInfo>) -> Unit, onError: (String) -> Unit) {
+    fun listRegions(onResult: (List<RegionInfo>) -> Unit, onFailure: (String) -> Unit) {
         manager.listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {
             override fun onList(regions: Array<OfflineRegion>?) {
                 val availableRegions = regions.orEmpty()
@@ -146,7 +146,7 @@ class VersaTilesOfflineStore(context: Context) {
             }
 
             override fun onError(error: String) {
-                onError(error)
+                onFailure(error)
             }
         })
     }
@@ -157,26 +157,26 @@ class VersaTilesOfflineStore(context: Context) {
     fun resume(regionId: Long, onError: (String) -> Unit = {}) =
         updateRegion(regionId, OfflineRegion.STATE_ACTIVE, onError)
 
-    fun delete(regionId: Long, onDeleted: () -> Unit, onError: (String) -> Unit) {
+    fun delete(regionId: Long, onDeleted: () -> Unit, onFailure: (String) -> Unit) {
         manager.listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {
             override fun onList(regions: Array<OfflineRegion>?) {
                 val region = regions.orEmpty().firstOrNull { it.id == regionId }
                 if (region == null) {
-                    onError("Wilayah offline tidak ditemukan.")
+                    onFailure("Wilayah offline tidak ditemukan.")
                     return
                 }
                 region.setObserver(null)
                 region.delete(object : OfflineRegion.OfflineRegionDeleteCallback {
                     override fun onDelete() = onDeleted()
-                    override fun onError(error: String) = onError(error)
+                    override fun onError(error: String) = onFailure(error)
                 })
             }
 
-            override fun onError(error: String) = onError(error)
+            override fun onError(error: String) = onFailure(error)
         })
     }
 
-    private fun updateRegion(regionId: Long, state: Int, onError: (String) -> Unit) {
+    private fun updateRegion(regionId: Long, state: Int, onFailure: (String) -> Unit) {
         manager.listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {
             override fun onList(regions: Array<OfflineRegion>?) {
                 val region = regions.orEmpty().firstOrNull { it.id == regionId }
