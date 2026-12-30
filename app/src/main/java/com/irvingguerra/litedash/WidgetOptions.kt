@@ -56,6 +56,9 @@ object WidgetFlags {
 
     /** Viaje: cuánto falta para el servicio por kilometraje (D#143); solo sale con ese recordatorio prendido. */
     const val SERVICE = "service"
+    const val OIL = "oil"
+    const val TRANS_OIL = "trans_oil"
+    const val AC = "ac"
     const val CAR = "car"
     const val ART = "art"
     const val SKIP = "skip"
@@ -252,6 +255,9 @@ private fun WidgetOptionRows(d: Dependencies, tile: Tile, apps: List<App>, onPic
             FlagRow(d, tile, WidgetFlags.HEADING, R.string.trip_heading)
             // Sin el recordatorio por kilometraje no hay nada que mostrar: el renglón no sale.
             if (d.prefs.serviceKm > 0) FlagRow(d, tile, WidgetFlags.SERVICE, R.string.reminder_service)
+            FlagRow(d, tile, WidgetFlags.OIL, R.string.trip_oil)
+            FlagRow(d, tile, WidgetFlags.TRANS_OIL, R.string.trip_trans_oil)
+            FlagRow(d, tile, WidgetFlags.AC, R.string.trip_ac)
             PreciseLocationNote(d.trip)
             ResetTripButton(d.trip)
         }
