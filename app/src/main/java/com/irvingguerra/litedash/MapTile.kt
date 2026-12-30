@@ -95,6 +95,7 @@ import com.irvingguerra.litedash.feature.map.GuideZoom
 import com.irvingguerra.litedash.feature.map.MapLook
 import com.irvingguerra.litedash.feature.map.MapOrientation
 import com.irvingguerra.litedash.feature.map.MapPalettes
+import com.irvingguerra.litedash.feature.map.MapProvider
 import com.irvingguerra.litedash.feature.map.MapPacks
 import com.irvingguerra.litedash.feature.map.MapRegion
 import com.irvingguerra.litedash.feature.map.MapStyle
@@ -937,6 +938,16 @@ internal fun offersCarSize(look: MapLook, guideCarView: Boolean) = look.car || g
 @Composable
 private fun MapLookOptions(look: MapLook, guideCarView: Boolean, set: (MapLook) -> Unit) {
     val c = LocalColors.current
+    Label(stringResource(R.string.map_provider), Typography.label, c.textMuted)
+    Segmented(
+        listOf(
+            MapProvider.OPENMAPS to stringResource(R.string.map_provider_openmaps),
+            MapProvider.VERSATILES to stringResource(R.string.map_provider_versatiles),
+        ),
+        look.provider,
+        { set(look.copy(provider = it)) },
+    )
+    Label(stringResource(R.string.map_provider_help), Typography.small, c.textMuted)
     Label(stringResource(R.string.map_view), Typography.label, c.textMuted)
     Segmented(
         listOf(false to stringResource(R.string.map_view_flat), true to stringResource(R.string.map_view_3d)),
