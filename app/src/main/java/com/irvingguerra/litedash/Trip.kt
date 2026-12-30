@@ -652,7 +652,7 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
                         }
                         trip.lastResetTrip?.let { item ->
                             val resetDistance = distanceText(item.meters.toDouble(), miles) + " " + distanceUnit(miles)
-                            val resetTime = String.format(java.util.Locale.getDefault(), "%d:%02d", item.movingMs / 3_600_000, (item.movingMs / 60_000) % 60)
+                            val resetTime = String.format(currentLocale(), "%d:%02d", item.movingMs / 3_600_000, (item.movingMs / 60_000) % 60)
                             val resetAverage = speedText(if (item.movingMs > 0) (item.meters.toDouble() / item.movingMs * 3_600.0).toFloat() else 0f, miles) + " " + speedUnit(miles)
                             Label(stringResource(R.string.trip_reset_summary, tripClock(item.start), resetDistance, resetTime, resetAverage), Typography.small, c.textMuted, maxLines = 1)
                         }
