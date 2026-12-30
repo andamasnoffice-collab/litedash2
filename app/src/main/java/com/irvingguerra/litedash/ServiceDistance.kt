@@ -471,13 +471,11 @@ internal class ServiceLeft(val distance: String, val due: Boolean)
  */
 @Composable
 internal fun rememberServiceLeft(d: Dependencies): ServiceLeft? {
-    val every = d.prefs.serviceKm
+    // El widget Viaje usa el odómetro acumulado, no los metros desde el último reinicio del contador
+    // de servicio general. Así el aviso sigue la lectura total incluso después de cerrar la app.
     val miles = d.prefs.units.miles
     val store = rememberServiceDistance()
     val unitM = 1000.0 * (if (miles) KM_PER_MILE else 1f)
-    val generalLeft by remember(store, every, unitM) {
-        derivedStateOf { if (every > 0) serviceDistanceLeftM(store.meters, every) else Double.POSITIVE_INFINITY }
-    }
     val context = LocalContext.current
     val mileageStore = remember { MileageServiceStore(context) }
     val nextMileage by remember(store, mileageStore) {
@@ -487,9 +485,7 @@ internal fun rememberServiceLeft(d: Dependencies): ServiceLeft? {
                 .minByOrNull { it.remainingMeters }
         }
     }
-    val mileageLeft = nextMileage?.remainingMeters ?: Double.POSITIVE_INFINITY
-    val left = minOf(generalLeft, mileageLeft)
-    if (!left.isFinite()) return null
+    val left = nextMileage?.remainingMeters ?: return null
     val shown by remember(left, unitM) { derivedStateOf { (left / unitM).roundToLong() } }
     return ServiceLeft(
         distanceWithUnit(shown * unitM, miles),
