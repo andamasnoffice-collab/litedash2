@@ -63,6 +63,8 @@ import com.irvingguerra.litedash.core.vehicle.VehicleBus
 import com.irvingguerra.litedash.core.vehicle.watch
 import com.irvingguerra.litedash.feature.obd.ObdState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Un punto del GPS de hace menos que esto manda sobre la red. */
 private const val GPS_FRESH_MS = 5_000L
@@ -544,6 +546,20 @@ private fun maintenanceLabel(symbol: String, service: MileageService, store: Mil
     return "$symbol $value $unit"
 }
 
+/** Resumen de todos los viajes finalizados desde medianoche local; la lectura del archivo nunca bloquea UI. */
+@Composable
+private fun rememberTodayTrips(trip: TripRepository): List<PastTrip>? {
+    val now = remember { System.currentTimeMillis() }
+    val calendar = remember(now) { java.util.Calendar.getInstance().apply { timeInMillis = now; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) } }
+    val since = calendar.timeInMillis
+    val trips by produceState<List<PastTrip>?>(null, trip, since) {
+        value = withContext(Dispatchers.IO) { trip.historySince(since) }
+    }
+    return trips
+}
+
+private fun tripClock(time: Long): String = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(time))
+
 /**
  * Pieza Viaje: solo lo del viaje (la velocidad ya está en el velocímetro y la carretera): la
  * distancia en grande, el tiempo, la velocidad promedio y el rumbo. Sin permiso, el botón para activarla.
@@ -563,6 +579,10 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
     val shownHeading = stats.heading?.takeIf { heading }
     val shownService = if (service) rememberServiceLeft(d) else null
     val maintenance = rememberTripMaintenance(d, oil, transmissionOil, ac)
+    val todayTrips = rememberTodayTrips(trip)
+    val dailyMeters = todayTrips?.sumOf { it.meters.toLong() } ?: 0L
+    val dailyMovingMs = todayTrips?.sumOf { it.movingMs } ?: 0L
+    val dailyAverage = if (dailyMovingMs > 0L) dailyMeters.toDouble() / dailyMovingMs * 3_600.0 else 0.0
     val locale = currentLocale()
     Card(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(TilePadding)) {
@@ -584,6 +604,14 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
                             Typography.small, if (shownService.due) c.danger else c.textMuted, maxLines = 1,
                         )
                         maintenance.forEach { Label(it, Typography.small, c.textMuted, maxLines = 1) }
+                        if (todayTrips != null) {
+                            val dailyDistance = distanceText(dailyMeters.toDouble(), miles) + " " + distanceUnit(miles)
+                            val dailySpeed = speedText(dailyAverage.toFloat(), miles) + " " + speedUnit(miles)
+                            Label(stringResource(R.string.trip_today_summary, dailyDistance, todayTrips.size, dailySpeed), Typography.small, c.textMuted, maxLines = 2)
+                            todayTrips.takeLast(3).asReversed().forEach { item ->
+                                Label(stringResource(R.string.trip_today_item, tripClock(item.start), tripClock(item.end), distanceText(item.meters.toDouble(), miles) + " " + distanceUnit(miles), speedText(if (item.movingMs > 0) (item.meters.toDouble() / item.movingMs * 3_600.0).toFloat() else 0f, miles) + " " + speedUnit(miles)), Typography.small, c.textMuted, maxLines = 1)
+                            }
+                        }
                     }
                 }
             } else {
