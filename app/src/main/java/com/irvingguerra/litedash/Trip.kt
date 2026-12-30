@@ -523,7 +523,7 @@ fun rememberTripStats(trip: TripRepository, miles: Boolean): TripStats {
 private fun rememberTripMaintenance(d: Dependencies, oil: Boolean, transmissionOil: Boolean, ac: Boolean): List<String> {
     val context = LocalContext.current
     val store = remember { MileageServiceStore(context) }
-    val odometer = rememberServiceDistance().totalMeters
+    val odometer = remember { ServiceDistanceStore.get(context) }.totalMeters
     val miles = d.prefs.units.miles
     val unit = if (miles) "mi" else "km"
     return buildList {
