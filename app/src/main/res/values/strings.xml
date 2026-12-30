@@ -1114,4 +1114,6 @@
     <string name="trip_ac">Servis AC</string>
     <string name="trip_today_summary">Hari ini: %1$s · %2$d perjalanan · rata-rata %3$s</string>
     <string name="trip_today_item">%1$s–%2$s · %3$s · rata-rata %4$s</string>
+    <string name="trip_started_at">Mulai %1$s</string>
+    <string name="trip_started_at_label">Mulai</string>
 </resources>
