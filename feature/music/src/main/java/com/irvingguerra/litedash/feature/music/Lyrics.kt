@@ -128,6 +128,11 @@ internal fun LyricsPanel(result: LyricsResult?, song: Song) {
         result.lines.isNotEmpty() -> result.lines.drop((current - 1).coerceAtLeast(0)).take(3).joinToString("\n") { it.text }
         else -> result.plain.lineSequence().take(3).joinToString("\n")
     }
-    Label(text.ifBlank { stringResource(R.string.lyrics_unavailable) }, Typography.small, c.textMuted, maxLines = 3,
-        modifier = Modifier.fillMaxWidth().heightIn(max = 58.dp).padding(top = 6.dp))
+    Label(
+        text.ifBlank { stringResource(R.string.lyrics_unavailable) },
+        Typography.title,
+        c.text,
+        maxLines = 3,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp, max = 108.dp).padding(top = 10.dp),
+    )
 }
