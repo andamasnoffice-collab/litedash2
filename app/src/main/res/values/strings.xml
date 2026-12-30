@@ -1109,4 +1109,7 @@
     <string name="service_distance_due">Toca el servicio (kilometraje)</string>
     <string name="service_distance_done_question">¿Marcar el servicio como hecho? El recorrido para el siguiente empieza de nuevo.</string>
     <string name="option_lyrics">Mostrar letras</string>
+    <string name="trip_oil">Oli mesin</string>
+    <string name="trip_trans_oil">Oli transmisi / matic</string>
+    <string name="trip_ac">Servis AC</string>
 </resources>
