@@ -577,6 +577,7 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
     val shownTime = stats.time.takeIf { time }
     val shownAverage = stats.average?.takeIf { average }
     val shownHeading = stats.heading?.takeIf { heading }
+    val shownStart = trip.startedAt.takeIf { it > 0L }?.let { tripClock(System.currentTimeMillis() - SystemClock.elapsedRealtime() + it) }
     val shownService = if (service) rememberServiceLeft(d) else null
     val maintenance = rememberTripMaintenance(d, oil, transmissionOil, ac)
     val todayTrips = rememberTodayTrips(trip)
@@ -599,6 +600,7 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
                         val line = if (shownTime != null && shownHeading != null) stringResource(R.string.two_parts, shownTime, shownHeading) else shownTime ?: shownHeading ?: ""
                         if (line.isNotEmpty()) Label(line, Typography.body, maxLines = 1)
                         if (shownAverage != null) Label(shownAverage, Typography.small, c.textMuted, maxLines = 1)
+                        if (shownStart != null) Label(stringResource(R.string.trip_started_at, shownStart), Typography.small, c.textMuted, maxLines = 1)
                         if (shownService != null) Label(
                             if (shownService.due) stringResource(R.string.service_distance_due) else stringResource(R.string.engine_service_left, shownService.distance),
                             Typography.small, if (shownService.due) c.danger else c.textMuted, maxLines = 1,
@@ -626,10 +628,11 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
                     BigValue(stats.distance, stats.unit, distanceSize.toInt())
                     // Tiempo y promedio bajo una línea fina, cada uno con su nombre arriba.
                     val stat = listOfNotNull(shownTime?.let { R.string.trip_time to it }, shownAverage?.let { R.string.trip_average to it })
-                    if (stat.isNotEmpty() || shownService != null || maintenance.isNotEmpty() || width > 340.dp) Column {
+                    if (stat.isNotEmpty() || shownStart != null || shownService != null || maintenance.isNotEmpty() || width > 340.dp) Column {
                         Divider()
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(if (width > 340.dp) 20.dp else 10.dp)) {
                             for ((name, value) in stat) TripStat(stringResource(name), value)
+                            if (shownStart != null) TripStat(stringResource(R.string.trip_started_at_label), shownStart)
                             if (shownService != null) TripStat(stringResource(R.string.reminder_service), shownService.distance, if (shownService.due) c.danger else c.text)
                             Spacer(Modifier.weight(1f))
                             if (width > 340.dp) ResetTripButton(trip)
