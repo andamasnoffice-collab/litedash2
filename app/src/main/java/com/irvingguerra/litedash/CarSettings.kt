@@ -216,7 +216,7 @@ private fun TripHistoryPanel(d: Dependencies) {
                 }) {
                     val start = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(trip.start))
                     val end = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(trip.end))
-                    val tripKm = String.format(java.util.Locale.getDefault(), "%.1f km", trip.meters / 1000.0)
+                    val tripKm = String.format(locale, "%.1f km", trip.meters / 1000.0)
                     val mins = trip.movingMs / 60_000
                     Label("  $start–$end · $tripKm · ${mins} menit bergerak", Typography.small, c.textMuted)
                 }
