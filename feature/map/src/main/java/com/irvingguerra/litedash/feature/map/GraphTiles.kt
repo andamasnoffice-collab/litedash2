@@ -420,4 +420,4 @@ internal object GraphTiles {
 
 /** Esta tesela con las calles de [roads] (las del archivo de ruta) en vez de las suyas (que no trae). */
 internal fun VectorTile.withRoads(roads: GraphTiles.Roads) =
-    VectorTile(extent, water, parks, rivers, roads.roads, roads.names, roads.oneway)
+    VectorTile(extent, water, parks, rivers, roads.roads, roads.names, roads.oneway, buildings)

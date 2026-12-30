@@ -943,8 +943,15 @@ private fun MapLookOptions(look: MapLook, guideCarView: Boolean, set: (MapLook) 
         look.tilted, { set(look.copy(tilted = it)) },
     )
     // En 3D siempre va hacia donde vas y con el zoom de la velocidad: orientación y zoom son solo del mapa plano.
-    if (look.tilted) Label(stringResource(R.string.map_view_help), Typography.small, c.textMuted)
-    else {
+    if (look.tilted) {
+        Label(stringResource(R.string.map_view_help), Typography.small, c.textMuted)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button("−", { set(look.copy(tiltDegrees = (look.tiltDegrees - 1).coerceAtLeast(45))) }, enabled = look.tiltDegrees > 45)
+            Label("Inclinación personalizada: ${look.tiltDegrees}°", Typography.label, c.text)
+            Button("+", { set(look.copy(tiltDegrees = (look.tiltDegrees + 1).coerceAtMost(80))) }, enabled = look.tiltDegrees < 80)
+        }
+        Label("45° · Suave     |     60° · Normal     |     80° · Maksimal", Typography.small, c.textMuted)
+    } else {
         Label(stringResource(R.string.map_orientation), Typography.label, c.textMuted)
         Segmented(
             listOf(
@@ -997,7 +1004,10 @@ private fun MapLookOptions(look: MapLook, guideCarView: Boolean, set: (MapLook) 
     Label(stringResource(R.string.map_palette), Typography.label, c.textMuted)
     Segmented(
         listOf(
-            MapPalettes.FACTORY to stringResource(R.string.factory_look), MapPalettes.INTERFACE to stringResource(R.string.map_palette_interface),
+            MapPalettes.COLORFUL to "Colorful", MapPalettes.NATURAL to "Natural",
+            MapPalettes.MUTED to "Muted", MapPalettes.GRAYSCALE to "Grayscale",
+            MapPalettes.TONER to "Toner", MapPalettes.FACTORY to stringResource(R.string.factory_look),
+            MapPalettes.INTERFACE to stringResource(R.string.map_palette_interface),
             MapPalettes.CUSTOM to stringResource(R.string.map_palette_custom), MapPalettes.COAST to stringResource(R.string.map_palette_coast),
         ),
         look.palette,

@@ -42,3 +42,12 @@ jobs:
         with:
           name: lint
           path: app/build/reports/lint-results-*.html
+
+      - name: Publicar APK de prueba
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: litedash2-github-release-apk
+          path: app/build/outputs/apk/github/release/app-github-release.apk
+          if-no-files-found: error
+          retention-days: 14

@@ -50,6 +50,16 @@ class MapLookTest {
     }
 
     @Test
+    fun customTiltAngleIsSavedReadBackAndClamped() {
+        val look = MapLook(tilted = true, tiltDegrees = 72)
+        assertEquals("view=tilt;angle=72", look.encode())
+        assertEquals(look, MapLook.parse(look.encode()))
+        assertEquals(60, MapLook.parse("view=tilt").tiltDegrees)
+        assertEquals(80, MapLook.parse("view=tilt;angle=99").tiltDegrees)
+        assertEquals(45, MapLook.parse("view=tilt;angle=20").tiltDegrees)
+    }
+
+    @Test
     fun yourCarIsSavedAndReadBack() {
         val look = MapLook(car = true)
         assertEquals("you=car", look.encode())

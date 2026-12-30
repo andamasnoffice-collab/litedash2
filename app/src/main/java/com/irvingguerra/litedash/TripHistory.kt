@@ -29,6 +29,44 @@ internal fun TripLeg.finished(nowElapsed: Long, nowWall: Long): PastTrip? {
 private const val MIN_TRIP_METERS = 300.0
 private const val MIN_TRIP_MOVING_MS = 60_000L
 
+/** Resumen agregado de un día local: distancia total, tiempo en movimiento y velocidad media ponderada. */
+internal data class DailyTripSummary(
+    val dayStart: Long,
+    val trips: Int,
+    val meters: Long,
+    val movingMs: Long,
+) {
+    val averageKmh: Double
+        get() = if (movingMs > 0L) meters.toDouble() / movingMs * 3_600.0 else 0.0
+}
+
+/** Agrupa por día calendario local usando la zona horaria del dispositivo. */
+internal fun dailyTripSummaries(trips: List<PastTrip>, zone: java.util.TimeZone = java.util.TimeZone.getDefault()): List<DailyTripSummary> {
+    val calendar = java.util.Calendar.getInstance(zone)
+    return trips.groupBy { trip ->
+        calendar.timeInMillis = trip.start
+        calendar.get(java.util.Calendar.YEAR) * 10_000L +
+            (calendar.get(java.util.Calendar.MONTH) + 1) * 100L +
+            calendar.get(java.util.Calendar.DAY_OF_MONTH).toLong()
+    }.map { (key, dayTrips) ->
+        val dayStart = java.util.Calendar.getInstance(zone).apply {
+            set(java.util.Calendar.YEAR, (key / 10_000).toInt())
+            set(java.util.Calendar.MONTH, ((key / 100) % 100).toInt() - 1)
+            set(java.util.Calendar.DAY_OF_MONTH, (key % 100).toInt())
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        DailyTripSummary(
+            dayStart = dayStart,
+            trips = dayTrips.size,
+            meters = dayTrips.sumOf { it.meters.toLong() },
+            movingMs = dayTrips.sumOf { it.movingMs },
+        )
+    }.sortedByDescending { it.dayStart }
+}
+
 /** Los viajes como texto: uno por renglón, `inicio,fin,metros,ms en movimiento`. Lo que no se entienda se salta. */
 internal object TripLog {
     /** Los más recientes que se guardan (un año de dos viajes diarios; ~25 KB). */

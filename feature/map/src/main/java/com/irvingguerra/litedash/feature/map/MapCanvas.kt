@@ -884,13 +884,15 @@ fun MapCanvas(
                     val step = if (following) zoomStep(camera.navZoom, MIN_ZOOM, driveZoom) else null
                     val zoom = step?.level ?: chosen
                     val scale = step?.scale ?: camera.scale
-                    val tilt = when {
+                    val baseTilt = when {
                         following -> camera.navTilt
                         // Suelta: se acuesta al alejarla un nivel de donde iba.
                         navFollow -> camera.followTilt * tiltFor(zoom + log2(scale), camera.followZoom)
                         carView -> tiltFor(zoom + log2(scale), driveZoom.toFloat())
                         else -> 0f
                     }
+                    // La inclinación sigue siendo una fracción; el ángulo real se aplica en MapProjection.
+                    val tilt = baseTilt
                     val bearing = if (pose.bearing.isNaN()) 0f else pose.bearing
                     // Hacia donde vas, o al norte; con «Automático» gira de uno a otro por el lado corto.
                     val turn = if (headingUp) -bearing else -shortTurn(0f, bearing) * autoTurn
@@ -924,6 +926,7 @@ fun MapCanvas(
                         lanes = lanes,
                         marks = marks,
                         crossings = crossings,
+                        tiltDegrees = look.tiltDegrees,
                     )
                 }
                 // Leer el avance aquí solo vuelve a pintar (no rehace el cuadro).

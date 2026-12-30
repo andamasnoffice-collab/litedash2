@@ -12,6 +12,10 @@ import java.io.File
 import java.util.zip.GZIPInputStream
 import org.json.JSONObject
 import kotlin.math.pow
+import kotlin.math.PI
+import kotlin.math.atan
+import kotlin.math.cos
+import kotlin.math.sinh
 
 /** De dónde salen las teselas del mapa y cómo se vuelven imagen. */
 interface TileSource {
@@ -161,7 +165,7 @@ class VectorTiles(
     private fun render(tile: VectorTile, key: Long, origin: Long): ImageBitmap {
         val z = keyZ(key)
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.RGB_565)
-        drawMinimal(Canvas(bitmap), tile, 1 shl (z - keyZ(origin)), pieceX(key, origin), pieceY(key, origin), z, keyDrop(key))
+        drawMinimal(Canvas(bitmap), tile, 1 shl (z - keyZ(origin)), pieceX(key, origin), pieceY(key, origin), z, keyDrop(key), keyZ(origin), keyY(origin))
         // Inclinado, lo lejano se dibuja mucho más chico: sin versiones reducidas, sus líneas delgadas titilan al avanzar.
         if (realRoadDp > 0f) bitmap.setHasMipMap(true)
         return bitmap.asImageBitmap()
@@ -172,7 +176,7 @@ class VectorTiles(
      * inclinado de [z] + [drop]: se verá 2^[drop] veces más grande, así que sus calles van con el grosor de ese zoom entre
      * 2^[drop] (antes iban con el de [z] y lo lejano se veía más ancho que lo cercano: #75).
      */
-    private fun drawMinimal(canvas: Canvas, t: VectorTile, sub: Int, sx: Int, sy: Int, z: Int, drop: Int = 0) {
+    private fun drawMinimal(canvas: Canvas, t: VectorTile, sub: Int, sx: Int, sy: Int, z: Int, drop: Int = 0, dataZoom: Int, tileY: Int) {
         canvas.drawColor(palette.land)
         val scale = sizePx.toFloat() * sub / t.extent
         canvas.translate(-sx * sizePx.toFloat(), -sy * sizePx.toFloat())
@@ -198,6 +202,7 @@ class VectorTiles(
         if (realRoadDp <= 0f) {
             area(t.parks, palette.park)
             area(t.water, palette.water)
+            if (z >= 16) drawBuildings(canvas, t.buildings, dataZoom, tileY, path, fill, l, tp, r, b)
         }
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -219,6 +224,60 @@ class VectorTiles(
         }
         for (tier in tiers) lines(t.roads[tier.ordinal], ROAD_WIDTH[tier.ordinal] + CASING, palette.casings[tier.ordinal])
         for (tier in tiers) lines(t.roads[tier.ordinal], ROAD_WIDTH[tier.ordinal], palette.roads[tier.ordinal])
+    }
+
+    /**
+     * Edificios extruidos en el plano de la tesela. La altura se convierte de metros a unidades MVT,
+     * por lo que al ampliar una tesela padre la extrusión conserva su proporción en pantalla.
+     */
+    private fun drawBuildings(
+        canvas: Canvas, buildings: List<BuildingShape>, dataZoom: Int, tileY: Int,
+        path: Path, fill: Paint, l: Float, tp: Float, r: Float, b: Float,
+    ) {
+        if (buildings.isEmpty()) return
+        val n = 1 shl dataZoom
+        val latitude = atan(sinh(PI * (1.0 - 2.0 * tileY / n)))
+        val metersPerTile = 40_075_016.686 * cos(latitude).coerceAtLeast(0.08) / n
+        val night = luminance(palette.land) < 0.2
+        val roof = if (night) 0xFF596273.toInt() else 0xFFD8D5CE.toInt()
+        val sideA = if (night) 0xFF343B49.toInt() else 0xFFA8A49B.toInt()
+        val sideB = if (night) 0xFF414958.toInt() else 0xFFBDB8AE.toInt()
+        fill.style = Paint.Style.FILL
+        for (building in buildings) {
+            val shape = building.shape
+            if (!shape.touches(l, tp - 90f, r, b)) continue
+            val rise = (building.heightMeters.coerceIn(2f, 180f) / metersPerTile * 4096.0)
+                .toFloat().coerceIn(0.8f, 90f)
+            // Dos caras laterales con sombreado y una cubierta desplazada hacia el horizonte.
+            for (part in shape.parts.indices) {
+                val start = shape.parts[part] * 2
+                val end = (if (part + 1 < shape.parts.size) shape.parts[part + 1] else shape.points.size / 2) * 2
+                if (end - start < 6) continue
+                for (i in start until end step 2) {
+                    val j = if (i + 2 < end) i + 2 else start
+                    val ax = shape.points[i]; val ay = shape.points[i + 1]
+                    val bx = shape.points[j]; val by = shape.points[j + 1]
+                    val dx = bx - ax; val dy = by - ay
+                    if (maxOf(ax, bx) < l || minOf(ax, bx) > r || maxOf(ay, by) < tp - rise || minOf(ay, by) > b) continue
+                    path.reset()
+                    path.moveTo(ax, ay); path.lineTo(bx, by)
+                    path.lineTo(bx, by - rise); path.lineTo(ax, ay - rise); path.close()
+                    fill.color = if (dx + dy < 0f) sideA else sideB
+                    canvas.drawPath(path, fill)
+                }
+            }
+            fill.color = roof
+            path.reset()
+            for (part in shape.parts.indices) {
+                val start = shape.parts[part] * 2
+                val end = (if (part + 1 < shape.parts.size) shape.parts[part + 1] else shape.points.size / 2) * 2
+                if (end - start < 6) continue
+                path.moveTo(shape.points[start], shape.points[start + 1] - rise)
+                for (i in start + 2 until end step 2) path.lineTo(shape.points[i], shape.points[i + 1] - rise)
+                path.close()
+            }
+            canvas.drawPath(path, fill)
+        }
     }
 
     /**

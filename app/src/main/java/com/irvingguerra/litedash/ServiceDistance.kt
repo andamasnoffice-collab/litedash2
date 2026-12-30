@@ -2,6 +2,8 @@ package com.irvingguerra.litedash
 
 import android.content.Context
 import android.os.SystemClock
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -11,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -147,8 +150,12 @@ internal fun parseDistanceM(text: String, miles: Boolean): Double? =
 class ServiceDistanceStore private constructor(context: Context) {
     private val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    /** Metros desde el último servicio. */
+    /** Metros desde el último servicio general. */
     var meters by mutableDoubleStateOf(p.getLong(KEY_M, 0L).toDouble())
+        private set
+
+    /** Odometer acumulado en metros; no se reinicia al marcar un servicio como hecho. */
+    var totalMeters by mutableDoubleStateOf(p.getLong(KEY_TOTAL_M, 0L).toDouble())
         private set
 
     var snoozeUntilM by mutableDoubleStateOf(p.getLong(KEY_SNOOZE, 0L).toDouble())
@@ -159,7 +166,18 @@ class ServiceDistanceStore private constructor(context: Context) {
         private set
 
     fun add(m: Double) {
-        if (m > 0.0) meters += m
+        if (m > 0.0 && m.isFinite()) {
+            meters += m
+            totalMeters += m
+        }
+    }
+
+    /** Corrección manual del odómetro total, en metros; el recorrido desde el último servicio no cambia. */
+    fun correctOdometer(m: Double) {
+        if (m >= 0.0 && m.isFinite()) {
+            totalMeters = m
+            save()
+        }
     }
 
     /** Llegó el contador del auto: suma lo que avanzó desde la lectura anterior. true = cambió algo que guardar. */
@@ -179,6 +197,7 @@ class ServiceDistanceStore private constructor(context: Context) {
 
     fun save() = p.edit {
         putLong(KEY_M, meters.roundToLong())
+        putLong(KEY_TOTAL_M, totalMeters.roundToLong())
         putLong(KEY_SNOOZE, snoozeUntilM.roundToLong())
         putInt(KEY_CAR_KM, carKm ?: -1)
     }
@@ -198,6 +217,7 @@ class ServiceDistanceStore private constructor(context: Context) {
     companion object {
         private const val FILE = "service_distance"
         private const val KEY_M = "m"
+        private const val KEY_TOTAL_M = "total_m"
         private const val KEY_SNOOZE = "snooze_until_m"
         private const val KEY_CAR_KM = "car_km"
 
@@ -223,7 +243,10 @@ private fun rememberServiceDistance(): ServiceDistanceStore {
  */
 @Composable
 fun ServiceDistanceEffect(d: Dependencies) {
-    val on = d.prefs.serviceKm > 0
+    val context = LocalContext.current
+    val mileageReminders = remember { MileageServiceStore(context) }
+    val hasMileageReminder = MileageService.entries.any { mileageReminders.status(it, 0.0).intervalKm > 0 }
+    val on = d.prefs.serviceKm > 0 || hasMileageReminder
     val obd = rememberObd(d, on)
     if (!on) return
     val store = rememberServiceDistance()
@@ -365,6 +388,80 @@ internal fun ServiceDistanceCard(d: Dependencies) {
     }
 }
 
+/** Perawatan berbasis odometer total, terpisah untuk setiap jenis servis. */
+internal enum class MileageService(val key: String, val defaultIntervalKm: Int) {
+    ENGINE_OIL("engine_oil", 5_000),
+    TRANSMISSION_OIL("transmission_oil", 40_000),
+    AC_SERVICE("ac_service", 20_000),
+}
+
+internal data class MileageServiceStatus(val service: MileageService, val intervalKm: Int, val lastServiceMeters: Long, val currentOdometerMeters: Double) {
+    val dueMeters: Double get() = lastServiceMeters + intervalKm.coerceAtLeast(0) * 1000.0
+    val remainingMeters: Double get() = (dueMeters - currentOdometerMeters).coerceAtLeast(0.0)
+    val isDue: Boolean get() = intervalKm > 0 && currentOdometerMeters >= dueMeters
+}
+
+/** Penyimpanan tiap interval dan odometer saat servis terakhir. */
+internal class MileageServiceStore(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("mileage_service_reminders", Context.MODE_PRIVATE)
+    fun status(service: MileageService, odometerMeters: Double): MileageServiceStatus {
+        val interval = prefs.getInt(service.key + "_interval_km", service.defaultIntervalKm).coerceIn(0, 200_000)
+        val last = prefs.getLong(service.key + "_last_m", 0L).coerceAtLeast(0L)
+        return MileageServiceStatus(service, interval, last, odometerMeters.coerceAtLeast(0.0))
+    }
+    fun setInterval(service: MileageService, intervalKm: Int) {
+        prefs.edit().putInt(service.key + "_interval_km", intervalKm.coerceIn(0, 200_000)).apply()
+    }
+    fun markDone(service: MileageService, odometerMeters: Double) {
+        if (odometerMeters.isFinite() && odometerMeters >= 0.0) prefs.edit().putLong(service.key + "_last_m", odometerMeters.toLong()).apply()
+    }
+}
+/** Pengingat kilometer independen untuk oli mesin, oli transmisi, dan servis AC. */
+@Composable
+internal fun MileageServiceSettings(d: Dependencies) {
+    val context = LocalContext.current
+    val store = remember { MileageServiceStore(context) }
+    val odometer = rememberServiceDistance().totalMeters
+    var revision by remember { mutableIntStateOf(0) }
+    val c = LocalColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (service in MileageService.entries) {
+            val status = remember(service, odometer, revision) { store.status(service, odometer) }
+            val title = when (service) {
+                MileageService.ENGINE_OIL -> "Oli mesin"
+                MileageService.TRANSMISSION_OIL -> "Oli transmisi / matic"
+                MileageService.AC_SERVICE -> "Servis AC"
+            }
+            Label(title, Typography.subtitle)
+            Label(
+                if (status.intervalKm == 0) "Pengingat nonaktif"
+                else if (status.isDue) "Sudah waktunya servis"
+                else "Sisa " + (status.remainingMeters / 1000.0).roundToInt() + " km",
+                Typography.small,
+                if (status.isDue) c.danger else c.textMuted,
+            )
+            var customInterval by remember(service, revision) { mutableStateOf(status.intervalKm.takeIf { it > 0 }?.toString().orEmpty()) }
+            TextInput(customInterval, { customInterval = it.filter(Char::isDigit).take(6) }, "Interval sendiri (km)", Modifier.width(180.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button("Simpan interval", {
+                    val value = customInterval.toIntOrNull()
+                    if (value != null && value in 1..200_000) {
+                        store.setInterval(service, value)
+                        revision++
+                    }
+                }, primary = customInterval.toIntOrNull() in 1..200_000)
+                Button("Nonaktifkan", {
+                    store.setInterval(service, 0)
+                    revision++
+                }, primary = status.intervalKm == 0)
+            }
+            Button("Tandai selesai pada odometer sekarang", {
+                store.markDone(service, odometer)
+                revision++
+            }, primary = status.isDue)
+        }
+    }
+}
 /** Lo que falta para el servicio, para el widget Viaje: la distancia con su unidad y si ya toca. */
 internal class ServiceLeft(val distance: String, val due: Boolean)
 
@@ -375,14 +472,30 @@ internal class ServiceLeft(val distance: String, val due: Boolean)
 @Composable
 internal fun rememberServiceLeft(d: Dependencies): ServiceLeft? {
     val every = d.prefs.serviceKm
-    if (every <= 0) return null
     val miles = d.prefs.units.miles
     val store = rememberServiceDistance()
     val unitM = 1000.0 * (if (miles) KM_PER_MILE else 1f)
-    val left by remember(store, every, unitM) { derivedStateOf { (serviceDistanceLeftM(store.meters, every) / unitM).roundToLong() } }
-    return ServiceLeft(distanceWithUnit(left * unitM, miles), due = left <= 0L)
+    val generalLeft by remember(store, every, unitM) {
+        derivedStateOf { if (every > 0) serviceDistanceLeftM(store.meters, every) else Double.POSITIVE_INFINITY }
+    }
+    val context = LocalContext.current
+    val mileageStore = remember { MileageServiceStore(context) }
+    val nextMileage by remember(store, mileageStore) {
+        derivedStateOf {
+            MileageService.entries.map { mileageStore.status(it, store.totalMeters) }
+                .filter { it.intervalKm > 0 }
+                .minByOrNull { it.remainingMeters }
+        }
+    }
+    val mileageLeft = nextMileage?.remainingMeters ?: Double.POSITIVE_INFINITY
+    val left = minOf(generalLeft, mileageLeft)
+    if (!left.isFinite()) return null
+    val shown by remember(left, unitM) { derivedStateOf { (left / unitM).roundToLong() } }
+    return ServiceLeft(
+        distanceWithUnit(shown * unitM, miles),
+        due = left <= 0.0,
+    )
 }
-
 /** Aviso en el inicio cuando toca el servicio por kilometraje; «Hecho» empieza a contar otra vez. */
 @Composable
 fun ServiceDistanceBanner(d: Dependencies) {

@@ -12,7 +12,7 @@ class MvtTest {
     @Test
     fun readsRoadsWaterAndSkipsTheRest() {
         val tile = message {
-            // Edificios: ya no se leen.
+            // Edificios: se leen las huellas y la altura.
             bytes(3, layer("building", keys = listOf("render_height"), values = listOf("12"), features = listOf(feature(3, listOf(0, 0), square()))))
             // Una calle primaria de (10, 20) a (110, 20) y luego a (110, 70), y una vereda (no se dibuja).
             bytes(3, layer(
@@ -34,6 +34,30 @@ class MvtTest {
         assertEquals(1, t.water.size)
         assertEquals(4, t.water[0].points.size / 2)
         assertTrue(t.parks.isEmpty())
+    }
+
+    @Test
+    fun readsBuildingFootprintsAndHeights() {
+        val tile = message {
+            bytes(3, layer(
+                "building",
+                keys = listOf("render_height", "render_min_height"),
+                values = listOf("18.5", "3.5"),
+                features = listOf(feature(3, listOf(0, 0, 1, 1), square())),
+            ))
+        }
+        val t = parseVectorTile(tile)!!
+        assertEquals(1, t.buildings.size)
+        assertEquals(15f, t.buildings.single().heightMeters, 0.001f)
+        assertEquals(4, t.buildings.single().shape.points.size / 2)
+
+        val fallback = message {
+            bytes(3, layer(
+                "building", keys = emptyList(), values = emptyList(),
+                features = listOf(feature(3, emptyList(), square())),
+            ))
+        }
+        assertEquals(8f, parseVectorTile(fallback)!!.buildings.single().heightMeters, 0f)
     }
 
     @Test
