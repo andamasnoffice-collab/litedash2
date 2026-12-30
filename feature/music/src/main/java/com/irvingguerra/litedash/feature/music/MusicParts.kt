@@ -225,9 +225,8 @@ internal fun MediaTile(
                     return@BoxWithConstraints Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         // La carátula toma lo que sobra arriba; si es una rendija (se veía cortada) o no se quiere, el título
                         // y los botones van al centro de la columna.
-                        if (artwork) BoxWithConstraints(Modifier.fillMaxWidth().weight(1f, fill = false)) {
-                            if (maxHeight >= ARTWORK_MIN) Artwork(song, Modifier.fillMaxSize(), Radius.inner, icon)
-                        }
+                        // Carátula panorámica y baja: libera espacio para que la letra se lea en el tablero.
+                        if (artwork) Artwork(song, Modifier.fillMaxWidth().aspectRatio(3.0f).heightIn(max = 132.dp), Radius.inner, icon)
                         belowArtwork?.invoke()
                         Column(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 14.dp)) { labeled() }
                         controls(Modifier.padding(top = 8.dp), !skip)
