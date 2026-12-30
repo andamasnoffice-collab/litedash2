@@ -1077,4 +1077,7 @@
     <string name="service_distance_due">Service is due (mileage)</string>
     <string name="service_distance_done_question">Mark the service as done? The distance to the next one starts over.</string>
     <string name="option_lyrics">Show lyrics</string>
+    <string name="trip_oil">Engine oil</string>
+    <string name="trip_trans_oil">Transmission oil</string>
+    <string name="trip_ac">A/C service</string>
 </resources>
