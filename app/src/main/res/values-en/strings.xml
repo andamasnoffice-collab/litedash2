@@ -1087,4 +1087,10 @@
     <string name="trip_average_compact">avg %1$s</string>
     <string name="trip_session_summary">Started %1$s · %2$s</string>
     <string name="trip_reset_summary">Last reset %1$s · %2$s · %3$s · avg %4$s</string>
+    <string name="trip_tab_daily">Daily</string>
+    <string name="trip_tab_start">Per start</string>
+    <string name="trip_tab_total">Total</string>
+    <string name="trip_tab_distance">Distance: %1$s</string>
+    <string name="trip_tab_duration">Driving time: %1$s</string>
+    <string name="trip_tab_average">Average speed: %1$s</string>
 </resources>
