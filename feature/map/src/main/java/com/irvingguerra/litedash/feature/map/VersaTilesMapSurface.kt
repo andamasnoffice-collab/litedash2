@@ -36,6 +36,7 @@ fun VersaTilesMapSurface(
     val context = LocalContext.current
     val lifecycleOwner = context.findLifecycleOwner()
     val mapRef = remember { mutableStateOf<MapLibreMap?>(null) }
+    val appliedStyle = remember { mutableStateOf(styleUri) }
     val mapView = remember(context) {
         MapLibre.getInstance(context.applicationContext)
         MapView(context).apply {
@@ -52,7 +53,13 @@ fun VersaTilesMapSurface(
     AndroidView(
         modifier = modifier,
         factory = { mapView },
-        update = { mapRef.value?.cameraPosition = latestCamera },
+        update = {
+            mapRef.value?.cameraPosition = latestCamera
+            if (appliedStyle.value != styleUri) {
+                appliedStyle.value = styleUri
+                mapRef.value?.setStyle(Style.Builder().fromUri(styleUri))
+            }
+        },
     )
 
     DisposableEffect(mapView, lifecycleOwner) {
