@@ -1119,4 +1119,10 @@
     <string name="trip_average_compact">rata-rata %1$s</string>
     <string name="trip_session_summary">Mulai %1$s · %2$s</string>
     <string name="trip_reset_summary">Reset terakhir %1$s · %2$s · %3$s · rata-rata %4$s</string>
+    <string name="trip_tab_daily">Harian</string>
+    <string name="trip_tab_start">Per start</string>
+    <string name="trip_tab_total">Total</string>
+    <string name="trip_tab_distance">Jarak: %1$s</string>
+    <string name="trip_tab_duration">Durasi berkendara: %1$s</string>
+    <string name="trip_tab_average">Kecepatan rata-rata: %1$s</string>
 </resources>
