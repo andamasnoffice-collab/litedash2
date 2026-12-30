@@ -595,8 +595,8 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
     val shownService = if (service) rememberServiceLeft(d) else null
     val maintenance = rememberTripMaintenance(d, oil, transmissionOil, ac)
     val todayTrips = rememberTodayTrips(trip, trip.startedAt)
-    val dailyMeters = todayTrips?.sumOf { it.meters.toLong() } ?: 0L
-    val dailyMovingMs = todayTrips?.sumOf { it.movingMs } ?: 0L
+    val dailyMeters = (todayTrips?.sumOf { it.meters.toLong() } ?: 0L) + trip.current().meters.toLong()
+    val dailyMovingMs = (todayTrips?.sumOf { it.movingMs } ?: 0L) + trip.current().movingMs
     val dailyAverage = if (dailyMovingMs > 0L) dailyMeters.toDouble() / dailyMovingMs * 3_600.0 else 0.0
     val locale = currentLocale()
     Card(Modifier.fillMaxSize()) {
