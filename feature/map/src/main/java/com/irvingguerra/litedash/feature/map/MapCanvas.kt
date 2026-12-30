@@ -734,7 +734,10 @@ fun MapCanvas(
         if (!active || camera.cameraGestureSerial == 0) return@LaunchedEffect
         val serial = camera.cameraGestureSerial
         delay(10_000L)
-        if (camera.cameraGestureSerial == serial) camera.resetGestureCamera()
+        if (camera.cameraGestureSerial == serial) {
+            camera.resetGestureCamera()
+            if (camera.driving) camera.recenter()
+        }
     }
     val onCameraDrag by rememberUpdatedState { delta: Offset ->
         if (navFollow) camera.letGo(base, driveZoom)
