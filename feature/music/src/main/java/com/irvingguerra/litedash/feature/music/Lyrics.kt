@@ -48,9 +48,12 @@ internal fun rememberLyrics(song: Song?, enabled: Boolean): LyricsResult? {
 }
 
 private fun fetchLyrics(title: String, artist: String): LyricsResult? = runCatching {
+    // Search candidates instead of accepting the first exact-lookup result. Prefer Indonesian
+    // lyrics when the song has an Indonesian version, then English; otherwise keep the best
+    // matching original-language result rather than showing lyrics from a different song.
     val query = "track_name=" + URLEncoder.encode(title, "UTF-8") +
         "&artist_name=" + URLEncoder.encode(artist, "UTF-8")
-    val connection = (URL("https://lrclib.net/api/get?$query").openConnection() as HttpURLConnection).apply {
+    val connection = (URL("https://lrclib.net/api/search?$query").openConnection() as HttpURLConnection).apply {
         connectTimeout = 4500
         readTimeout = 4500
         requestMethod = "GET"
@@ -58,13 +61,53 @@ private fun fetchLyrics(title: String, artist: String): LyricsResult? = runCatch
     }
     try {
         if (connection.responseCode != 200) return null
-        val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-        val synced = json.optString("syncedLyrics")
-        val plain = json.optString("plainLyrics")
-        val lines = parseLrc(synced)
-        if (lines.isEmpty() && plain.isBlank()) null else LyricsResult(lines, plain)
+        val body = connection.inputStream.bufferedReader().use { it.readText() }
+        val candidates = org.json.JSONArray(body)
+        val ranked = (0 until candidates.length()).mapNotNull { index ->
+            val json = candidates.optJSONObject(index) ?: return@mapNotNull null
+            val candidateTitle = json.optString("trackName")
+            val candidateArtist = json.optString("artistName")
+            if (!sameTrack(title, candidateTitle) || !sameTrack(artist, candidateArtist)) return@mapNotNull null
+            val synced = json.optString("syncedLyrics")
+            val plain = json.optString("plainLyrics")
+            if (synced.isBlank() && plain.isBlank()) return@mapNotNull null
+            val text = if (synced.isNotBlank()) synced else plain
+            val languageRank = when (detectLyricsLanguage(text)) {
+                LyricsLanguage.INDONESIAN -> 0
+                LyricsLanguage.ENGLISH -> 1
+                LyricsLanguage.OTHER -> 2
+            }
+            val lines = parseLrc(synced)
+            Triple(languageRank, index, LyricsResult(lines, plain))
+        }
+        ranked.minWithOrNull(compareBy<Triple<Int, Int, LyricsResult>> { it.first }.thenBy { it.second })?.third
     } finally { connection.disconnect() }
 }.getOrNull()
+
+private fun sameTrack(expected: String, actual: String): Boolean {
+    fun normalize(value: String) = value.lowercase()
+        .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+    val a = normalize(expected)
+    val b = normalize(actual)
+    return a == b || (a.isNotBlank() && b.isNotBlank() && (a.contains(b) || b.contains(a)))
+}
+
+private enum class LyricsLanguage { INDONESIAN, ENGLISH, OTHER }
+
+/** Lightweight word-based preference; does not translate or rewrite the song's lyrics. */
+private fun detectLyricsLanguage(text: String): LyricsLanguage {
+    val words = Regex("[\\p{L}']+").findAll(text.lowercase()).map { it.value }.toList()
+    if (words.isEmpty()) return LyricsLanguage.OTHER
+    val indonesian = setOf("yang", "dan", "aku", "kamu", "kau", "tidak", "tak", "dengan", "untuk", "dalam", "cinta", "hati", "ini", "itu", "ku", "mu", "kita", "dia", "sudah", "belum", "ada", "bisa", "akan", "rindu", "sayang", "jangan", "mengapa", "karena", "pada", "bukan", "tetap", "selalu")
+    val english = setOf("the", "and", "you", "your", "i", "me", "my", "we", "our", "is", "are", "was", "be", "to", "of", "in", "on", "for", "with", "love", "heart", "don't", "not", "it", "this", "that", "all", "now", "know", "like", "when", "what", "can", "will")
+    val idScore = words.count { it in indonesian }
+    val enScore = words.count { it in english }
+    return when {
+        idScore >= 2 && idScore > enScore -> LyricsLanguage.INDONESIAN
+        enScore >= 2 && enScore > idScore -> LyricsLanguage.ENGLISH
+        else -> LyricsLanguage.OTHER
+    }
+}
 
 private fun parseLrc(lrc: String): List<LyricLine> {
     val regex = Regex("""\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\](.*)""")
