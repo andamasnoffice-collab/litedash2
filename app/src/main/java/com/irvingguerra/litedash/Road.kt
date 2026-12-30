@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -172,6 +173,14 @@ fun RoadView(
         if (onTires != null) RoadTirePills(d, onTires, carBox)
 
         val miles = d.prefs.units.miles
+        val context = LocalContext.current
+        val odometerStore = remember { ServiceDistanceStore.get(context) }
+        val odometer = stringResource(
+            R.string.value_with_unit,
+            distanceText(odometerStore.totalMeters, miles),
+            stringResource(if (miles) R.string.unit_mi else R.string.unit_km),
+        )
+        val serviceLeft = if (live) rememberServiceLeft(d) else null
         val big = (height.value * 0.16f).coerceIn(30f, 96f)
         when (look.speed) {
             RoadSpeed.TEXT -> Column(Modifier.padding(16.dp)) {
@@ -186,17 +195,29 @@ fun RoadView(
             }
             RoadSpeed.HIDDEN -> Unit
         }
-        // Lo del viaje que se eligió, a la derecha.
-        if (look.trip.isNotEmpty()) {
+        // Ringkasan kendaraan di sisi kanan: odometer total, sisa servis, dan trip hari ini.
+        if (live) {
             val stats = rememberTripStats(d.trip, miles)
             Column(Modifier.align(Alignment.TopEnd).padding(16.dp), horizontalAlignment = Alignment.End) {
-                if (RoadTrip.DISTANCE in look.trip) {
-                    Label(stats.distanceWithUnit, Typography.clock.copy(fontSize = (big * 0.45f).coerceAtLeast(20f).sp), maxLines = 1)
-                    Label(stringResource(R.string.road_trip), Typography.small, c.textMuted, maxLines = 1)
+                Label(odometer, Typography.subtitle, maxLines = 1)
+                Label("ODOMETER", Typography.small, c.textMuted, maxLines = 1)
+                if (serviceLeft != null) {
+                    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.Bottom) {
+                        Label("SERVIS", Typography.small, c.textMuted, maxLines = 1)
+                        Label(
+                            if (serviceLeft.due) stringResource(R.string.service_distance_due) else serviceLeft.distance,
+                            Typography.subtitle,
+                            if (serviceLeft.due) c.danger else c.text,
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
                 }
+                Label(stats.distanceWithUnit, Typography.clock.copy(fontSize = (big * 0.45f).coerceAtLeast(20f).sp), maxLines = 1, modifier = Modifier.padding(top = 8.dp))
+                Label("TRIP HARI INI", Typography.small, c.textMuted, maxLines = 1)
                 for ((item, value) in listOf(RoadTrip.TIME to stats.time, RoadTrip.AVERAGE to stats.average, RoadTrip.HEADING to stats.heading)) {
                     if (item !in look.trip) continue
-                    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.Bottom) {
+                    Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Bottom) {
                         Label(stringResource(item.title), Typography.small, c.textMuted, maxLines = 1)
                         Label(value ?: "—", Typography.subtitle, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
                     }

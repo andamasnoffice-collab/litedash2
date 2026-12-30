@@ -142,9 +142,10 @@ fun Dashboard(
                 .fillMaxSize()
                 .pointerInput(editing) {
                     // Editando, tocar el fondo suelta la pieza elegida.
-                    if (!editing) detectTapGestures(onLongPress = { currentOnEdit() }, onTap = { currentOnTapEmpty?.invoke() })
+                    if (!editing) detectTapGestures(onTap = { currentOnTapEmpty?.invoke() })
                     else detectTapGestures(onTap = { selected = null })
                 }
+                .then(if (!editing) Modifier.longPress { currentOnEdit() } else Modifier)
                 .then(
                     if (editing) Modifier.drawBehind {
                         val r = 1.5.dp.toPx()
@@ -331,8 +332,10 @@ internal fun dragTarget(p: Tile, resizing: Boolean, d: Offset, cwPx: Float, chPx
  * la pieza: escucha antes que ellos (pase Initial) y solo consume si se cumplió
  * el tiempo, para que el botón no reciba también un toque.
  */
+private const val EDIT_HOLD_TIMEOUT_MS = 7_000L
+
 fun Modifier.longPress(onLongPress: () -> Unit) = pointerInput(Unit) {
-    val timeout = viewConfiguration.longPressTimeoutMillis
+    val timeout = EDIT_HOLD_TIMEOUT_MS
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         // Termina antes del tiempo si se suelta, si se arrastra o si entra otro dedo:

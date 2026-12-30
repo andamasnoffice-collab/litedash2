@@ -33,10 +33,12 @@ fun MusicTile(
     onOpen: (() -> Unit)? = null,
     /** Las ondas que eligió el widget ([WaveStyle.stored]); null = sin ondas (de fábrica). */
     waves: String? = null,
+    lyrics: Boolean = false,
 ) {
     val c = LocalColors.current
     val wave = WaveStyle.of(waves)
     val song = repo.song
+    val lyricResult = rememberLyrics(song, lyrics)
     val label = sourceLabel(repo, song)
     PhoneOnlySound(repo)
     MediaTile(
@@ -59,6 +61,7 @@ fun MusicTile(
         onNext = { repo.next() },
         onPrevious = { repo.previous() },
         overlay = wave?.let { style -> { MusicWaves(style, song?.playing == true) } },
+        belowArtwork = if (lyrics && song != null) {{ LyricsPanel(lyricResult, song) }} else null,
     )
 }
 

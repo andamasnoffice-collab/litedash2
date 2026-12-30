@@ -348,6 +348,23 @@ class MapCamera(
     internal var navZoom by mutableFloatStateOf(Float.NaN)
     internal var navTilt by mutableFloatStateOf(1f)
 
+    /** Camera angles adjusted by a two-finger drag; NaN means use the configured navigation perspective. */
+    internal var gestureTiltDegrees by mutableFloatStateOf(Float.NaN)
+    internal var gestureBearingOffset by mutableFloatStateOf(0f)
+    internal var cameraGestureSerial by mutableIntStateOf(0)
+
+    internal fun adjustCamera(dx: Float, dy: Float, defaultTilt: Int) {
+        val currentTilt = if (gestureTiltDegrees.isNaN()) defaultTilt.toFloat() else gestureTiltDegrees
+        gestureTiltDegrees = (currentTilt - dy * 0.12f).coerceIn(45f, 80f)
+        gestureBearingOffset = (gestureBearingOffset + dx * 0.18f).coerceIn(-80f, 80f)
+        cameraGestureSerial++
+    }
+
+    internal fun resetGestureCamera() {
+        gestureTiltDegrees = Float.NaN
+        gestureBearingOffset = 0f
+    }
+
     /** Suelta: el zoom y la inclinación que llevaba al soltarse (al alejarse un nivel de ahí queda plano). */
     internal var followZoom = 0f
     internal var followTilt = 0f
@@ -643,7 +660,7 @@ fun MapCanvas(
     val navGoal by rememberUpdatedState(
         if (!navFollow) null
         // Guiando, lo lejos que se pidió en «Zoom al guiar» (#70); la vista de tu auto a escala real, siempre igual.
-        else navZoomFor(kmh, driveZoom, turnAhead, northUp) - (if (navigation && !carView) look.guideZoom.drop else 0) to
+        else navZoomFor(kmh, driveZoom, turnAhead, northUp) - (if (navFollow && !carView) look.guideZoom.drop else 0) to
             if (northUp) 0f else if (turnAhead) NAV_TURN_TILT else 1f,
     )
     LaunchedEffect(navFollow, active) {
@@ -711,6 +728,20 @@ fun MapCanvas(
         camera.stopZoom()
         val from = camera.zoom ?: base
         camera.glideZoom(scope, from, (from + steps).coerceIn(MIN_ZOOM, driveZoom), base, driveZoom)
+    }
+    // Manual camera angles are temporary: after ten seconds without a camera gesture, restore navigation framing.
+    LaunchedEffect(camera.cameraGestureSerial, active) {
+        if (!active || camera.cameraGestureSerial == 0) return@LaunchedEffect
+        val serial = camera.cameraGestureSerial
+        delay(10_000L)
+        if (camera.cameraGestureSerial == serial) {
+            camera.resetGestureCamera()
+            if (camera.driving) camera.recenter()
+        }
+    }
+    val onCameraDrag by rememberUpdatedState { delta: Offset ->
+        if (navFollow) camera.letGo(base, driveZoom)
+        camera.adjustCamera(delta.x, delta.y, look.tiltDegrees)
     }
     val onPinchEnd by rememberUpdatedState {
         // Al soltar se acomoda, deslizándose, en el nivel donde quedó.
@@ -865,7 +896,7 @@ fun MapCanvas(
     BoxWithConstraints(
         modifier.background(sky).then(tap).then(press).then(
             if (!interactive) Modifier else Modifier.pointerInput(Unit) {
-                detectMapGestures({ at, delta -> onPan(at, delta) }, { if (zoomable) onPinch(it) }, { if (zoomable) onPinchEnd() })
+                detectMapGestures({ at, delta -> onPan(at, delta) }, { if (zoomable) onPinch(it) }, { if (zoomable) onPinchEnd() }, { onCameraDrag(it) })
             },
         ),
     ) {
@@ -887,7 +918,7 @@ fun MapCanvas(
                     val baseTilt = when {
                         following -> camera.navTilt
                         // Suelta: se acuesta al alejarla un nivel de donde iba.
-                        navFollow -> camera.followTilt * tiltFor(zoom + log2(scale), camera.followZoom)
+                        navFollow -> if (tilted3d) 1f else camera.followTilt * tiltFor(zoom + log2(scale), camera.followZoom)
                         carView -> tiltFor(zoom + log2(scale), driveZoom.toFloat())
                         else -> 0f
                     }
@@ -895,7 +926,7 @@ fun MapCanvas(
                     val tilt = baseTilt
                     val bearing = if (pose.bearing.isNaN()) 0f else pose.bearing
                     // Hacia donde vas, o al norte; con «Automático» gira de uno a otro por el lado corto.
-                    val turn = if (headingUp) -bearing else -shortTurn(0f, bearing) * autoTurn
+                    val turn = (if (headingUp) -bearing else -shortTurn(0f, bearing) * autoTurn) + camera.gestureBearingOffset
                     // Para la brújula, en grados enteros (no se rehace por décimas); sin suscribirse, como [youAt].
                     val shownTurn = round(turn)
                     if (Snapshot.withoutReadObservation { camera.turn } != shownTurn) camera.turn = shownTurn
@@ -926,7 +957,7 @@ fun MapCanvas(
                         lanes = lanes,
                         marks = marks,
                         crossings = crossings,
-                        tiltDegrees = look.tiltDegrees,
+                        tiltDegrees = if (camera.gestureTiltDegrees.isNaN()) look.tiltDegrees else camera.gestureTiltDegrees.roundToInt(),
                     )
                 }
                 // Leer el avance aquí solo vuelve a pintar (no rehace el cuadro).
@@ -1155,12 +1186,13 @@ internal fun between(from: Pose, to: Pose, t: Float, out: Pose) {
  * o aleja ([onZoom] con cuánto creció la separación; [onEnd] al soltar). Un toque sin moverse no se toca (el toque
  * y el acomodo del widget siguen funcionando).
  */
-private suspend fun PointerInputScope.detectMapGestures(onPan: (Offset, Offset) -> Unit, onZoom: (Float) -> Unit, onEnd: () -> Unit) {
+private suspend fun PointerInputScope.detectMapGestures(onPan: (Offset, Offset) -> Unit, onZoom: (Float) -> Unit, onEnd: () -> Unit, onCameraDrag: (Offset) -> Unit) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
         var pinched = false
         var panning = false
         var travel = Offset.Zero
+        var previousCentroid: Offset? = null
         do {
             val event = awaitPointerEvent()
             var pressed = 0
@@ -1174,8 +1206,25 @@ private suspend fun PointerInputScope.detectMapGestures(onPan: (Offset, Offset) 
             }
             if (pressed >= 2) {
                 val factor = event.calculateZoom()
-                if (factor != 1f) onZoom(factor)
-                pinched = true
+                val active = event.changes.filter { it.pressed }
+                val centroid = Offset(
+                    active.map { it.position.x }.average().toFloat(),
+                    active.map { it.position.y }.average().toFloat(),
+                )
+                val previous = previousCentroid
+                // Small scale jitter is normal on car touchscreens while both fingers move together.
+                // Treat it as a camera drag unless the distance between fingers changes meaningfully.
+                if (abs(factor - 1f) > 0.025f) {
+                    onZoom(factor)
+                    pinched = true
+                } else if (previous != null) {
+                    val delta = centroid - previous
+                    if (delta.getDistance() > viewConfiguration.touchSlop) {
+                        onCameraDrag(delta)
+                        pinched = true
+                    }
+                }
+                previousCentroid = centroid
             } else if (!pinched && finger != null) {
                 val delta = finger.positionChange()
                 if (!panning) {

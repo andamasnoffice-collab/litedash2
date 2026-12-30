@@ -365,6 +365,7 @@ fun TileContent(d: Dependencies, p: Tile, loaded: List<App>?, car: CarPackage?, 
             onOpen = remember(p.id) { { actions.onExpand(Expanded.MEDIA, p) } },
             // Con el inicio tapado (estacionado, el auto en grande) las ondas no corren.
             waves = WidgetFlags.value(p.data, WidgetFlags.WAVES).takeIf { !LocalHomeCovered.current },
+            lyrics = p.flag(WidgetFlags.LYRICS),
         )
         TileTypes.RADIO -> RadioTile(
             d.music, revision,
@@ -388,7 +389,7 @@ fun TileContent(d: Dependencies, p: Tile, loaded: List<App>?, car: CarPackage?, 
             onPick = { if (loaded != null) actions.onPanel(Panel.PickApp(p.id)) },
         )
         TileTypes.WEATHER -> WeatherTile(d.weather, days = p.flag(WidgetFlags.DAYS), range = p.flag(WidgetFlags.RANGE))
-        TileTypes.TRIP -> TripTile(d, time = p.flag(WidgetFlags.TIME), average = p.flag(WidgetFlags.AVERAGE), heading = p.flag(WidgetFlags.HEADING), service = p.flag(WidgetFlags.SERVICE))
+        TileTypes.TRIP -> TripTile(d, time = p.flag(WidgetFlags.TIME), average = p.flag(WidgetFlags.AVERAGE), heading = p.flag(WidgetFlags.HEADING), service = p.flag(WidgetFlags.SERVICE), oil = p.flag(WidgetFlags.OIL), transmissionOil = p.flag(WidgetFlags.TRANS_OIL), ac = p.flag(WidgetFlags.AC))
         TileTypes.SPEEDOMETER -> SpeedometerTile(d, remember(p.data) { GaugeLook.parse(p.data) })
         TileTypes.GAUGE -> GaugeTile(
             d, signalOf(p.data), remember(p.data) { GaugeLook.parse(p.data) },

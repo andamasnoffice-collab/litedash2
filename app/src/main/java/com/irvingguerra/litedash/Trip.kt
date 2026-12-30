@@ -63,6 +63,8 @@ import com.irvingguerra.litedash.core.vehicle.VehicleBus
 import com.irvingguerra.litedash.core.vehicle.watch
 import com.irvingguerra.litedash.feature.obd.ObdState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Un punto del GPS de hace menos que esto manda sobre la red. */
 private const val GPS_FRESH_MS = 5_000L
@@ -147,6 +149,13 @@ class TripRepository(private val context: Context, private val bus: VehicleBus) 
     internal var leg by mutableStateOf(TripLeg())
         private set
 
+    /** Resumen local de viajes cerrados durante esta ejecución, independiente de la sincronización opcional. */
+    internal var widgetTrips by mutableStateOf<List<PastTrip>>(emptyList())
+        private set
+    /** Último viaje que el usuario cerró con Reset; permanece visible hasta el próximo Reset. */
+    internal var lastResetTrip by mutableStateOf<PastTrip?>(null)
+        private set
+
     /** Los viajes guardados; al tocarlo por primera vez, lo que quedó en curso la vez pasada pasa al historial. */
     internal val past by lazy { TripHistory(context).also { it.closeLeftOpen() } }
 
@@ -156,13 +165,21 @@ class TripRepository(private val context: Context, private val bus: VehicleBus) 
     // Primero el interruptor: tocar [past] abre el historial (y su hilo) aunque esté apagado.
     private fun history() = if (keepsHistory()) past else null
 
+    /** Histori perjalanan sejak waktu lokal yang diminta; null bila penyimpanan riwayat dimatikan. */
+    internal fun historySince(since: Long): List<PastTrip>? = history()?.since(since)
+
+    /** Viajes locales de esta sesión de app: no se sincronizan ni alteran la preferencia de privacidad. */
+    internal fun widgetTripsSince(since: Long): List<PastTrip> = widgetTrips.filter { it.start >= since }
+
     /** Reloj de arranque de la última vez que se anotó el viaje en curso (para no escribir en cada punto del GPS). */
     private var keptAt = 0L
 
     /** [done] ya terminó (pasó mucho sin avanzar, o se puso en cero): si cuenta como viaje, al historial. */
-    private fun close(done: TripLeg) {
-        val trip = done.finished(SystemClock.elapsedRealtime(), System.currentTimeMillis()) ?: return
+    private fun close(done: TripLeg): PastTrip? {
+        val trip = done.finished(SystemClock.elapsedRealtime(), System.currentTimeMillis()) ?: return null
+        widgetTrips = (widgetTrips + trip).takeLast(120)
         history()?.add(trip)
+        return trip
     }
 
     /** El viaje a la hora [now] (reloj de arranque): vacío si ya terminó por llevar mucho sin avanzar. */
@@ -300,7 +317,7 @@ class TripRepository(private val context: Context, private val bus: VehicleBus) 
     }
 
     fun reset() {
-        close(leg)
+        lastResetTrip = close(leg)
         leg = TripLeg()
         last = null
     }
@@ -518,12 +535,51 @@ fun rememberTripStats(trip: TripRepository, miles: Boolean): TripStats {
     )
 }
 
+/** Recordatorios compactos e independientes de mantenimiento para el widget Viaje. */
+@Composable
+private fun rememberTripMaintenance(d: Dependencies, oil: Boolean, transmissionOil: Boolean, ac: Boolean): List<String> {
+    val context = LocalContext.current
+    val store = remember { MileageServiceStore(context) }
+    val odometer = remember { ServiceDistanceStore.get(context) }.totalMeters
+    val miles = d.prefs.units.miles
+    val unit = if (miles) "mi" else "km"
+    return buildList {
+        if (oil) add(maintenanceLabel("🛢", MileageService.ENGINE_OIL, store, odometer, unit, miles))
+        if (transmissionOil) add(maintenanceLabel("⚙", MileageService.TRANSMISSION_OIL, store, odometer, unit, miles))
+        if (ac) add(maintenanceLabel("❄", MileageService.AC_SERVICE, store, odometer, unit, miles))
+    }
+}
+
+private fun maintenanceLabel(symbol: String, service: MileageService, store: MileageServiceStore, odometer: Double, unit: String, miles: Boolean): String {
+    val status = store.status(service, odometer)
+    if (status.intervalKm <= 0) return "$symbol —"
+    val remaining = status.remainingMeters / 1000.0 / (if (miles) 1.609344 else 1.0)
+    val value = if (status.isDue) "DUE" else String.format(java.util.Locale.getDefault(), "%.0f", remaining)
+    return "$symbol $value $unit"
+}
+
+/** Resumen de todos los viajes finalizados desde medianoche local; la lectura del archivo nunca bloquea UI. */
+@Composable
+private fun rememberTodayTrips(trip: TripRepository, sessionStart: Long): List<PastTrip>? {
+    val now = remember { System.currentTimeMillis() }
+    val calendar = remember(now) { java.util.Calendar.getInstance().apply { timeInMillis = now; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) } }
+    val since = calendar.timeInMillis
+    val localTrips = trip.widgetTrips
+    val trips by produceState<List<PastTrip>?>(null, trip, since, sessionStart, localTrips) {
+        val saved = withContext(Dispatchers.IO) { trip.historySince(since).orEmpty() }
+        value = (saved + localTrips.filter { it.start >= since }).distinctBy { Triple(it.start, it.end, it.meters) }.sortedBy { it.start }
+    }
+    return trips
+}
+
+private fun tripClock(time: Long): String = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(time))
+
 /**
  * Pieza Viaje: solo lo del viaje (la velocidad ya está en el velocímetro y la carretera): la
  * distancia en grande, el tiempo, la velocidad promedio y el rumbo. Sin permiso, el botón para activarla.
  */
 @Composable
-fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, heading: Boolean = true, service: Boolean = true) {
+fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, heading: Boolean = true, service: Boolean = true, oil: Boolean = true, transmissionOil: Boolean = true, ac: Boolean = true) {
     val c = LocalColors.current
     val trip = d.trip
     val miles = d.prefs.units.miles
@@ -535,7 +591,13 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
     val shownTime = stats.time.takeIf { time }
     val shownAverage = stats.average?.takeIf { average }
     val shownHeading = stats.heading?.takeIf { heading }
+    val shownStart = trip.startedAt.takeIf { it > 0L }?.let { tripClock(System.currentTimeMillis() - SystemClock.elapsedRealtime() + it) }
     val shownService = if (service) rememberServiceLeft(d) else null
+    val maintenance = rememberTripMaintenance(d, oil, transmissionOil, ac)
+    val todayTrips = rememberTodayTrips(trip, trip.startedAt)
+    val dailyMeters = (todayTrips?.sumOf { it.meters.toLong() } ?: 0L) + trip.current().meters.toLong()
+    val dailyMovingMs = (todayTrips?.sumOf { it.movingMs } ?: 0L) + trip.current().movingMs
+    val dailyAverage = if (dailyMovingMs > 0L) dailyMeters.toDouble() / dailyMovingMs * 3_600.0 else 0.0
     val locale = currentLocale()
     Card(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(TilePadding)) {
@@ -552,10 +614,20 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
                         val line = if (shownTime != null && shownHeading != null) stringResource(R.string.two_parts, shownTime, shownHeading) else shownTime ?: shownHeading ?: ""
                         if (line.isNotEmpty()) Label(line, Typography.body, maxLines = 1)
                         if (shownAverage != null) Label(shownAverage, Typography.small, c.textMuted, maxLines = 1)
+                        if (shownStart != null) Label(stringResource(R.string.trip_started_at, shownStart), Typography.small, c.textMuted, maxLines = 1)
                         if (shownService != null) Label(
                             if (shownService.due) stringResource(R.string.service_distance_due) else stringResource(R.string.engine_service_left, shownService.distance),
                             Typography.small, if (shownService.due) c.danger else c.textMuted, maxLines = 1,
                         )
+                        maintenance.forEach { Label(it, Typography.small, c.textMuted, maxLines = 1) }
+                        if (todayTrips != null) {
+                            val dailyDistance = distanceText(dailyMeters.toDouble(), miles) + " " + distanceUnit(miles)
+                            val dailySpeed = speedText(dailyAverage.toFloat(), miles) + " " + speedUnit(miles)
+                            Label(stringResource(R.string.trip_today_summary, dailyDistance, todayTrips.size, dailySpeed), Typography.small, c.textMuted, maxLines = 2)
+                            todayTrips.takeLast(3).asReversed().forEach { item ->
+                                Label(stringResource(R.string.trip_today_item, tripClock(item.start), tripClock(item.end), distanceText(item.meters.toDouble(), miles) + " " + distanceUnit(miles), speedText(if (item.movingMs > 0) (item.meters.toDouble() / item.movingMs * 3_600.0).toFloat() else 0f, miles) + " " + speedUnit(miles)), Typography.small, c.textMuted, maxLines = 1)
+                            }
+                        }
                     }
                 }
             } else {
@@ -568,14 +640,53 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
                         }
                     }
                     BigValue(stats.distance, stats.unit, distanceSize.toInt())
-                    // Tiempo y promedio bajo una línea fina, cada uno con su nombre arriba.
-                    val stat = listOfNotNull(shownTime?.let { R.string.trip_time to it }, shownAverage?.let { R.string.trip_average to it })
-                    if (stat.isNotEmpty() || shownService != null || width > 340.dp) Column {
+                    // Trip computer dengan tiga tab: harian, per start (sesi berjalan), dan total sejak Reset.
+                    if (width > 260.dp) {
+                        var selectedTripTab by rememberSaveable { mutableStateOf(1) }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(R.string.trip_tab_daily, R.string.trip_tab_start, R.string.trip_tab_total).forEachIndexed { index, title ->
+                                Column(Modifier.weight(1f)) { Button(stringResource(title), { selectedTripTab = index }, primary = selectedTripTab == index) }
+                            }
+                        }
+                        Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            when (selectedTripTab) {
+                                0 -> {
+                                    val dailyDistance = distanceText(dailyMeters.toDouble(), miles) + " " + distanceUnit(miles)
+                                    val dailyTime = String.format(currentLocale(), "%dj %02dm", dailyMovingMs / 3_600_000, (dailyMovingMs / 60_000) % 60)
+                                    val dailySpeed = speedText(dailyAverage.toFloat(), miles) + " " + speedUnit(miles)
+                                    Label(stringResource(R.string.trip_tab_distance, dailyDistance), Typography.body, c.text)
+                                    Label(stringResource(R.string.trip_tab_duration, dailyTime), Typography.body, c.text)
+                                    Label(stringResource(R.string.trip_tab_average, dailySpeed), Typography.body, c.text)
+                                }
+                                1 -> {
+                                    val currentDistance = stats.distance + " " + stats.unit
+                                    val currentTime = shownTime ?: "0:00"
+                                    val currentAverage = shownAverage ?: "—"
+                                    Label(stringResource(R.string.trip_tab_distance, currentDistance), Typography.body, c.text)
+                                    Label(stringResource(R.string.trip_tab_duration, currentTime), Typography.body, c.text)
+                                    Label(stringResource(R.string.trip_tab_average, currentAverage), Typography.body, c.text)
+                                    if (shownStart != null) Label(stringResource(R.string.trip_started_at, shownStart), Typography.small, c.textMuted)
+                                }
+                                else -> {
+                                    val item = trip.lastResetTrip
+                                    val totalDistance = item?.let { distanceText(it.meters.toDouble(), miles) + " " + distanceUnit(miles) } ?: "0 " + distanceUnit(miles)
+                                    val totalTime = item?.let { String.format(currentLocale(), "%dj %02dm", it.movingMs / 3_600_000, (it.movingMs / 60_000) % 60) } ?: "0:00"
+                                    val totalAverage = item?.let { speedText(if (it.movingMs > 0) (it.meters / it.movingMs * 3_600.0).toFloat() else 0f, miles) + " " + speedUnit(miles) } ?: "—"
+                                    Label(stringResource(R.string.trip_tab_distance, totalDistance), Typography.body, c.text)
+                                    Label(stringResource(R.string.trip_tab_duration, totalTime), Typography.body, c.text)
+                                    Label(stringResource(R.string.trip_tab_average, totalAverage), Typography.body, c.text)
+                                }
+                            }
+                        }
+                    }
+                    if (maintenance.isNotEmpty() || width > 340.dp) Column {
                         Divider()
-                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(if (width > 340.dp) 28.dp else 16.dp)) {
-                            for ((name, value) in stat) TripStat(stringResource(name), value)
-                            if (shownService != null) TripStat(stringResource(R.string.reminder_service), shownService.distance, if (shownService.due) c.danger else c.text)
-                            Spacer(Modifier.weight(1f))
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
+                            if (maintenance.isNotEmpty()) {
+                                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    maintenance.forEach { Label(it, Typography.small, c.textMuted, maxLines = 1) }
+                                }
+                            } else Spacer(Modifier.weight(1f))
                             if (width > 340.dp) ResetTripButton(trip)
                         }
                     }

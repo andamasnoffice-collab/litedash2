@@ -41,4 +41,6 @@
     <string name="recipe_open_bluetooth">Abre la app de Bluetooth y regresa</string>
     <string name="recipe_open_radio">Abre la app de radio y regresa</string>
     <string name="recipe_failed">No se encontró cómo</string>
+    <string name="lyrics_loading">Buscando letras…</string>
+    <string name="lyrics_unavailable">Letras no disponibles</string>
 </resources>

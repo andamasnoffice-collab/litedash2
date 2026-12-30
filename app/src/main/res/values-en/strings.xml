@@ -1076,4 +1076,21 @@
     <string name="service_distance_since">Driven since the last service</string>
     <string name="service_distance_due">Service is due (mileage)</string>
     <string name="service_distance_done_question">Mark the service as done? The distance to the next one starts over.</string>
+    <string name="option_lyrics">Show lyrics</string>
+    <string name="trip_oil">Engine oil</string>
+    <string name="trip_trans_oil">Transmission oil</string>
+    <string name="trip_ac">A/C service</string>
+    <string name="trip_today_summary">Today: %1$s · %2$d trips · avg %3$s</string>
+    <string name="trip_today_item">%1$s–%2$s · %3$s · avg %4$s</string>
+    <string name="trip_started_at">Started %1$s</string>
+    <string name="trip_started_at_label">Started</string>
+    <string name="trip_average_compact">avg %1$s</string>
+    <string name="trip_session_summary">Started %1$s · %2$s</string>
+    <string name="trip_reset_summary">Last reset %1$s · %2$s · %3$s · avg %4$s</string>
+    <string name="trip_tab_daily">Daily</string>
+    <string name="trip_tab_start">Per start</string>
+    <string name="trip_tab_total">Total</string>
+    <string name="trip_tab_distance">Distance: %1$s</string>
+    <string name="trip_tab_duration">Driving time: %1$s</string>
+    <string name="trip_tab_average">Average speed: %1$s</string>
 </resources>

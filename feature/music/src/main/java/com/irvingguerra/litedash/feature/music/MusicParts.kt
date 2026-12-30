@@ -193,6 +193,7 @@ internal fun MediaTile(
     onPrevious: (() -> Unit)? = null,
     /** Un dibujo encima del contenido, dentro de la tarjeta (las ondas de la música). */
     overlay: (@Composable BoxScope.() -> Unit)? = null,
+    belowArtwork: (@Composable () -> Unit)? = null,
 ) {
     UseRepo(repo, piece)
     val permission = remember(revision, needsAccess) { !needsAccess || repo.hasPermission().also { if (it) repo.recheck() } }
@@ -227,6 +228,7 @@ internal fun MediaTile(
                         if (artwork) BoxWithConstraints(Modifier.fillMaxWidth().weight(1f, fill = false)) {
                             if (maxHeight >= ARTWORK_MIN) Artwork(song, Modifier.fillMaxSize(), Radius.inner, icon)
                         }
+                        belowArtwork?.invoke()
                         Column(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 14.dp)) { labeled() }
                         controls(Modifier.padding(top = 8.dp), !skip)
                     }
