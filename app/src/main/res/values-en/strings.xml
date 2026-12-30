@@ -1084,4 +1084,6 @@
     <string name="trip_today_item">%1$s–%2$s · %3$s · avg %4$s</string>
     <string name="trip_started_at">Started %1$s</string>
     <string name="trip_started_at_label">Started</string>
+    <string name="trip_average_compact">avg %1$s</string>
+    <string name="trip_session_summary">Started %1$s · %2$s</string>
 </resources>
