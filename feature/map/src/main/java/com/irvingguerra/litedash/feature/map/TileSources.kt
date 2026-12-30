@@ -256,7 +256,7 @@ class VectorTiles(
             val roofRise = baseRise + wallRise
             val shiftX = -roofRise * 0.28f
             val baseX = -baseRise * 0.28f
-            if (!shape.touches(l - shiftX, tp - roofRise - 4f, r - shiftX, b - baseRise)) continue
+            if (!shape.touches(l - shiftX, tp + roofRise - 4f, r - shiftX, b + baseRise)) continue
 
             // Draw each footprint edge as a wall from min_height to render_height.
             for (part in shape.parts.indices) {
