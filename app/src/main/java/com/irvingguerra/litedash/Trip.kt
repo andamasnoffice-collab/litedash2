@@ -564,8 +564,10 @@ private fun rememberTodayTrips(trip: TripRepository, sessionStart: Long): List<P
     val now = remember { System.currentTimeMillis() }
     val calendar = remember(now) { java.util.Calendar.getInstance().apply { timeInMillis = now; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) } }
     val since = calendar.timeInMillis
-    val trips by produceState<List<PastTrip>?>(null, trip, since, sessionStart) {
-        value = withContext(Dispatchers.IO) { trip.historySince(since) }
+    val localTrips = trip.widgetTrips
+    val trips by produceState<List<PastTrip>?>(null, trip, since, sessionStart, localTrips) {
+        val saved = withContext(Dispatchers.IO) { trip.historySince(since).orEmpty() }
+        value = (saved + localTrips.filter { it.start >= since }).distinctBy { Triple(it.start, it.end, it.meters) }.sortedBy { it.start }
     }
     return trips
 }
@@ -638,22 +640,21 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
                         }
                     }
                     BigValue(stats.distance, stats.unit, distanceSize.toInt())
-                    // Resumen del viaje actual y del total diario; los recordatorios quedan solos en la fila inferior.
+                    // Tres bloques distintos: viaje actual, acumulado del día y último viaje reiniciado.
                     if (width > 260.dp) Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        val sessionText = listOfNotNull(shownTime, shownAverage?.let { stringResource(R.string.trip_average_compact, it) }).joinToString(" · ")
-                        if (sessionText.isNotEmpty() || shownStart != null) Label(
-                            stringResource(R.string.trip_session_summary, shownStart ?: "—", sessionText.ifEmpty { "—" }),
-                            Typography.small, c.textMuted, maxLines = 1,
-                        )
+                        val currentDistance = stats.distance + " " + stats.unit
+                        val currentAverage = shownAverage ?: "—"
+                        Label(stringResource(R.string.trip_session_summary, shownStart ?: "—", currentDistance + " · " + shownTime.orEmpty() + " · " + currentAverage), Typography.small, c.textMuted, maxLines = 2)
                         if (todayTrips != null) {
                             val dailyDistance = distanceText(dailyMeters.toDouble(), miles) + " " + distanceUnit(miles)
                             val dailySpeed = speedText(dailyAverage.toFloat(), miles) + " " + speedUnit(miles)
                             Label(stringResource(R.string.trip_today_summary, dailyDistance, todayTrips.size, dailySpeed), Typography.small, c.textMuted, maxLines = 1)
-                            todayTrips.takeLast(2).asReversed().forEach { item ->
-                                val itemDistance = distanceText(item.meters.toDouble(), miles) + " " + distanceUnit(miles)
-                                val itemSpeed = speedText(if (item.movingMs > 0) (item.meters.toDouble() / item.movingMs * 3_600.0).toFloat() else 0f, miles) + " " + speedUnit(miles)
-                                Label(stringResource(R.string.trip_today_item, tripClock(item.start), tripClock(item.end), itemDistance, itemSpeed), Typography.small, c.textMuted, maxLines = 1)
-                            }
+                        }
+                        trip.lastResetTrip?.let { item ->
+                            val resetDistance = distanceText(item.meters.toDouble(), miles) + " " + distanceUnit(miles)
+                            val resetTime = String.format(java.util.Locale.getDefault(), "%d:%02d", item.movingMs / 3_600_000, (item.movingMs / 60_000) % 60)
+                            val resetAverage = speedText(if (item.movingMs > 0) (item.meters.toDouble() / item.movingMs * 3_600.0).toFloat() else 0f, miles) + " " + speedUnit(miles)
+                            Label(stringResource(R.string.trip_reset_summary, tripClock(item.start), resetDistance, resetTime, resetAverage), Typography.small, c.textMuted, maxLines = 1)
                         }
                     }
                     if (maintenance.isNotEmpty() || width > 340.dp) Column {
