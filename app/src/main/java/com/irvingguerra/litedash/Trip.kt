@@ -640,21 +640,43 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
                         }
                     }
                     BigValue(stats.distance, stats.unit, distanceSize.toInt())
-                    // Tres bloques distintos: viaje actual, acumulado del día y último viaje reiniciado.
-                    if (width > 260.dp) Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        val currentDistance = stats.distance + " " + stats.unit
-                        val currentAverage = shownAverage ?: "—"
-                        Label(stringResource(R.string.trip_session_summary, shownStart ?: "—", currentDistance + " · " + shownTime.orEmpty() + " · " + currentAverage), Typography.small, c.textMuted, maxLines = 2)
-                        if (todayTrips != null) {
-                            val dailyDistance = distanceText(dailyMeters.toDouble(), miles) + " " + distanceUnit(miles)
-                            val dailySpeed = speedText(dailyAverage.toFloat(), miles) + " " + speedUnit(miles)
-                            Label(stringResource(R.string.trip_today_summary, dailyDistance, todayTrips.size, dailySpeed), Typography.small, c.textMuted, maxLines = 1)
+                    // Trip computer dengan tiga tab: harian, per start (sesi berjalan), dan total sejak Reset.
+                    if (width > 260.dp) {
+                        var selectedTripTab by rememberSaveable { mutableStateOf(1) }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(R.string.trip_tab_daily, R.string.trip_tab_start, R.string.trip_tab_total).forEachIndexed { index, title ->
+                                Button(stringResource(title), { selectedTripTab = index }, primary = selectedTripTab == index, modifier = Modifier.weight(1f))
+                            }
                         }
-                        trip.lastResetTrip?.let { item ->
-                            val resetDistance = distanceText(item.meters.toDouble(), miles) + " " + distanceUnit(miles)
-                            val resetTime = String.format(currentLocale(), "%d:%02d", item.movingMs / 3_600_000, (item.movingMs / 60_000) % 60)
-                            val resetAverage = speedText(if (item.movingMs > 0) (item.meters.toDouble() / item.movingMs * 3_600.0).toFloat() else 0f, miles) + " " + speedUnit(miles)
-                            Label(stringResource(R.string.trip_reset_summary, tripClock(item.start), resetDistance, resetTime, resetAverage), Typography.small, c.textMuted, maxLines = 1)
+                        Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            when (selectedTripTab) {
+                                0 -> {
+                                    val dailyDistance = distanceText(dailyMeters.toDouble(), miles) + " " + distanceUnit(miles)
+                                    val dailyTime = String.format(currentLocale(), "%dj %02dm", dailyMovingMs / 3_600_000, (dailyMovingMs / 60_000) % 60)
+                                    val dailySpeed = speedText(dailyAverage.toFloat(), miles) + " " + speedUnit(miles)
+                                    Label(stringResource(R.string.trip_tab_distance, dailyDistance), Typography.body, c.text)
+                                    Label(stringResource(R.string.trip_tab_duration, dailyTime), Typography.body, c.text)
+                                    Label(stringResource(R.string.trip_tab_average, dailySpeed), Typography.body, c.text)
+                                }
+                                1 -> {
+                                    val currentDistance = stats.distance + " " + stats.unit
+                                    val currentTime = shownTime ?: "0:00"
+                                    val currentAverage = shownAverage ?: "—"
+                                    Label(stringResource(R.string.trip_tab_distance, currentDistance), Typography.body, c.text)
+                                    Label(stringResource(R.string.trip_tab_duration, currentTime), Typography.body, c.text)
+                                    Label(stringResource(R.string.trip_tab_average, currentAverage), Typography.body, c.text)
+                                    if (shownStart != null) Label(stringResource(R.string.trip_started_at, shownStart), Typography.small, c.textMuted)
+                                }
+                                else -> {
+                                    val item = trip.lastResetTrip
+                                    val totalDistance = item?.let { distanceText(it.meters, miles) + " " + distanceUnit(miles) } ?: "0 " + distanceUnit(miles)
+                                    val totalTime = item?.let { String.format(currentLocale(), "%dj %02dm", it.movingMs / 3_600_000, (it.movingMs / 60_000) % 60) } ?: "0:00"
+                                    val totalAverage = item?.let { speedText(if (it.movingMs > 0) (it.meters / it.movingMs * 3_600.0).toFloat() else 0f, miles) + " " + speedUnit(miles) } ?: "—"
+                                    Label(stringResource(R.string.trip_tab_distance, totalDistance), Typography.body, c.text)
+                                    Label(stringResource(R.string.trip_tab_duration, totalTime), Typography.body, c.text)
+                                    Label(stringResource(R.string.trip_tab_average, totalAverage), Typography.body, c.text)
+                                }
+                            }
                         }
                     }
                     if (maintenance.isNotEmpty() || width > 340.dp) Column {
