@@ -25,7 +25,7 @@ import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 
 internal data class LyricLine(val atMs: Long, val text: String)
-internal data class LyricsResult(val lines: List<LyricLine>, val plain: String)
+internal data class LyricsResult(val lines: List<LyricLine>, val plain: String, val loading: Boolean = false)
 private val lyricCache = ConcurrentHashMap<String, LyricsResult>()
 
 @Composable
@@ -38,9 +38,10 @@ internal fun rememberLyrics(song: Song?, enabled: Boolean): LyricsResult? {
         val key = song.title.trim() + "|" + song.artist.trim()
         lyricCache[key]?.let { result = it; loading = false; return@LaunchedEffect }
         loading = true
+        result = LyricsResult(emptyList(), "", loading = true)
         val found = withContext(Dispatchers.IO) { fetchLyrics(song.title, song.artist) }
         if (found != null) lyricCache[key] = found
-        result = found
+        result = found ?: LyricsResult(emptyList(), "")
         loading = false
     }
     return result
@@ -80,7 +81,7 @@ internal fun LyricsPanel(result: LyricsResult?, song: Song) {
     val position by rememberPosition(song)
     val current = result?.lines?.indexOfLast { it.atMs <= position } ?: -1
     val text = when {
-        result == null -> stringResource(R.string.lyrics_loading)
+        result == null || result.loading -> stringResource(R.string.lyrics_loading)
         result.lines.isNotEmpty() -> result.lines.drop((current - 1).coerceAtLeast(0)).take(3).joinToString("\n") { it.text }
         else -> result.plain.lineSequence().take(3).joinToString("\n")
     }
