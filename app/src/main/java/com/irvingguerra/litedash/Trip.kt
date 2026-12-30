@@ -626,19 +626,33 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
                         }
                     }
                     BigValue(stats.distance, stats.unit, distanceSize.toInt())
-                    // Tiempo y promedio bajo una línea fina, cada uno con su nombre arriba.
-                    val stat = listOfNotNull(shownTime?.let { R.string.trip_time to it }, shownAverage?.let { R.string.trip_average to it })
-                    if (stat.isNotEmpty() || shownStart != null || shownService != null || maintenance.isNotEmpty() || width > 340.dp) Column {
-                        Divider()
-                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(if (width > 340.dp) 20.dp else 10.dp)) {
-                            for ((name, value) in stat) TripStat(stringResource(name), value)
-                            if (shownStart != null) TripStat(stringResource(R.string.trip_started_at_label), shownStart)
-                            if (shownService != null) TripStat(stringResource(R.string.reminder_service), shownService.distance, if (shownService.due) c.danger else c.text)
-                            Spacer(Modifier.weight(1f))
-                            if (width > 340.dp) ResetTripButton(trip)
+                    // Resumen del viaje actual y del total diario; los recordatorios quedan solos en la fila inferior.
+                    if (width > 260.dp) Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        val sessionText = listOfNotNull(shownTime, shownAverage?.let { stringResource(R.string.trip_average_compact, it) }).joinToString(" · ")
+                        if (sessionText.isNotEmpty() || shownStart != null) Label(
+                            stringResource(R.string.trip_session_summary, shownStart ?: "—", sessionText.ifEmpty { "—" }),
+                            Typography.small, c.textMuted, maxLines = 1,
+                        )
+                        if (todayTrips != null) {
+                            val dailyDistance = distanceText(dailyMeters.toDouble(), miles) + " " + distanceUnit(miles)
+                            val dailySpeed = speedText(dailyAverage.toFloat(), miles) + " " + speedUnit(miles)
+                            Label(stringResource(R.string.trip_today_summary, dailyDistance, todayTrips.size, dailySpeed), Typography.small, c.textMuted, maxLines = 1)
+                            todayTrips.takeLast(2).asReversed().forEach { item ->
+                                val itemDistance = distanceText(item.meters.toDouble(), miles) + " " + distanceUnit(miles)
+                                val itemSpeed = speedText(if (item.movingMs > 0) (item.meters.toDouble() / item.movingMs * 3_600.0).toFloat() else 0f, miles) + " " + speedUnit(miles)
+                                Label(stringResource(R.string.trip_today_item, tripClock(item.start), tripClock(item.end), itemDistance, itemSpeed), Typography.small, c.textMuted, maxLines = 1)
+                            }
                         }
-                        if (maintenance.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            maintenance.forEach { Label(it, Typography.small, c.textMuted, maxLines = 1) }
+                    }
+                    if (maintenance.isNotEmpty() || width > 340.dp) Column {
+                        Divider()
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
+                            if (maintenance.isNotEmpty()) {
+                                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    maintenance.forEach { Label(it, Typography.small, c.textMuted, maxLines = 1) }
+                                }
+                            } else Spacer(Modifier.weight(1f))
+                            if (width > 340.dp) ResetTripButton(trip)
                         }
                     }
                 }
