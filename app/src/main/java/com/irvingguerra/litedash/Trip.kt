@@ -149,6 +149,13 @@ class TripRepository(private val context: Context, private val bus: VehicleBus) 
     internal var leg by mutableStateOf(TripLeg())
         private set
 
+    /** Resumen local de viajes cerrados durante esta ejecución, independiente de la sincronización opcional. */
+    internal var widgetTrips by mutableStateOf<List<PastTrip>>(emptyList())
+        private set
+    /** Último viaje que el usuario cerró con Reset; permanece visible hasta el próximo Reset. */
+    internal var lastResetTrip by mutableStateOf<PastTrip?>(null)
+        private set
+
     /** Los viajes guardados; al tocarlo por primera vez, lo que quedó en curso la vez pasada pasa al historial. */
     internal val past by lazy { TripHistory(context).also { it.closeLeftOpen() } }
 
@@ -161,13 +168,18 @@ class TripRepository(private val context: Context, private val bus: VehicleBus) 
     /** Histori perjalanan sejak waktu lokal yang diminta; null bila penyimpanan riwayat dimatikan. */
     internal fun historySince(since: Long): List<PastTrip>? = history()?.since(since)
 
+    /** Viajes locales de esta sesión de app: no se sincronizan ni alteran la preferencia de privacidad. */
+    internal fun widgetTripsSince(since: Long): List<PastTrip> = widgetTrips.filter { it.start >= since }
+
     /** Reloj de arranque de la última vez que se anotó el viaje en curso (para no escribir en cada punto del GPS). */
     private var keptAt = 0L
 
     /** [done] ya terminó (pasó mucho sin avanzar, o se puso en cero): si cuenta como viaje, al historial. */
-    private fun close(done: TripLeg) {
-        val trip = done.finished(SystemClock.elapsedRealtime(), System.currentTimeMillis()) ?: return
+    private fun close(done: TripLeg): PastTrip? {
+        val trip = done.finished(SystemClock.elapsedRealtime(), System.currentTimeMillis()) ?: return null
+        widgetTrips = (widgetTrips + trip).takeLast(120)
         history()?.add(trip)
+        return trip
     }
 
     /** El viaje a la hora [now] (reloj de arranque): vacío si ya terminó por llevar mucho sin avanzar. */
@@ -305,7 +317,7 @@ class TripRepository(private val context: Context, private val bus: VehicleBus) 
     }
 
     fun reset() {
-        close(leg)
+        lastResetTrip = close(leg)
         leg = TripLeg()
         last = null
     }
