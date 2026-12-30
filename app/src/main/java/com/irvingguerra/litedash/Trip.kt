@@ -523,7 +523,7 @@ fun rememberTripStats(trip: TripRepository, miles: Boolean): TripStats {
  * distancia en grande, el tiempo, la velocidad promedio y el rumbo. Sin permiso, el botón para activarla.
  */
 @Composable
-fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, heading: Boolean = true, service: Boolean = true) {
+fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, heading: Boolean = true, service: Boolean = true, oil: Boolean = true, transmissionOil: Boolean = true, ac: Boolean = true) {
     val c = LocalColors.current
     val trip = d.trip
     val miles = d.prefs.units.miles
@@ -536,6 +536,7 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
     val shownAverage = stats.average?.takeIf { average }
     val shownHeading = stats.heading?.takeIf { heading }
     val shownService = if (service) rememberServiceLeft(d) else null
+    val maintenance = rememberTripMaintenance(d, oil, transmissionOil, ac)
     val locale = currentLocale()
     Card(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(TilePadding)) {
@@ -556,6 +557,7 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
                             if (shownService.due) stringResource(R.string.service_distance_due) else stringResource(R.string.engine_service_left, shownService.distance),
                             Typography.small, if (shownService.due) c.danger else c.textMuted, maxLines = 1,
                         )
+                        maintenance.forEach { Label(it, Typography.small, c.textMuted, maxLines = 1) }
                     }
                 }
             } else {
@@ -570,13 +572,16 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
                     BigValue(stats.distance, stats.unit, distanceSize.toInt())
                     // Tiempo y promedio bajo una línea fina, cada uno con su nombre arriba.
                     val stat = listOfNotNull(shownTime?.let { R.string.trip_time to it }, shownAverage?.let { R.string.trip_average to it })
-                    if (stat.isNotEmpty() || shownService != null || width > 340.dp) Column {
+                    if (stat.isNotEmpty() || shownService != null || maintenance.isNotEmpty() || width > 340.dp) Column {
                         Divider()
-                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(if (width > 340.dp) 28.dp else 16.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(if (width > 340.dp) 20.dp else 10.dp)) {
                             for ((name, value) in stat) TripStat(stringResource(name), value)
                             if (shownService != null) TripStat(stringResource(R.string.reminder_service), shownService.distance, if (shownService.due) c.danger else c.text)
                             Spacer(Modifier.weight(1f))
                             if (width > 340.dp) ResetTripButton(trip)
+                        }
+                        if (maintenance.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            maintenance.forEach { Label(it, Typography.small, c.textMuted, maxLines = 1) }
                         }
                     }
                 }
