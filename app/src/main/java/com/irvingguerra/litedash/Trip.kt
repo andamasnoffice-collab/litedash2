@@ -669,7 +669,7 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
                                 }
                                 else -> {
                                     val item = trip.lastResetTrip
-                                    val totalDistance = item?.let { distanceText(it.meters, miles) + " " + distanceUnit(miles) } ?: "0 " + distanceUnit(miles)
+                                    val totalDistance = item?.let { distanceText(it.meters.toDouble(), miles) + " " + distanceUnit(miles) } ?: "0 " + distanceUnit(miles)
                                     val totalTime = item?.let { String.format(currentLocale(), "%dj %02dm", it.movingMs / 3_600_000, (it.movingMs / 60_000) % 60) } ?: "0:00"
                                     val totalAverage = item?.let { speedText(if (it.movingMs > 0) (it.meters / it.movingMs * 3_600.0).toFloat() else 0f, miles) + " " + speedUnit(miles) } ?: "—"
                                     Label(stringResource(R.string.trip_tab_distance, totalDistance), Typography.body, c.text)
