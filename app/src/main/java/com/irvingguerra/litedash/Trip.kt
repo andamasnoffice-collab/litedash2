@@ -645,7 +645,7 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
                         var selectedTripTab by rememberSaveable { mutableStateOf(1) }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(R.string.trip_tab_daily, R.string.trip_tab_start, R.string.trip_tab_total).forEachIndexed { index, title ->
-                                Button(stringResource(title), { selectedTripTab = index }, primary = selectedTripTab == index, modifier = Modifier.weight(1f))
+                                Column(Modifier.weight(1f)) { Button(stringResource(title), { selectedTripTab = index }, primary = selectedTripTab == index) }
                             }
                         }
                         Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
