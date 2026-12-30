@@ -175,7 +175,11 @@ fun RoadView(
         val miles = d.prefs.units.miles
         val context = LocalContext.current
         val odometerStore = remember { ServiceDistanceStore.get(context) }
-        val odometer = distanceWithUnit(odometerStore.totalMeters, miles)
+        val odometer = stringResource(
+            R.string.value_with_unit,
+            distanceText(odometerStore.totalMeters, miles),
+            stringResource(if (miles) R.string.unit_mi else R.string.unit_km),
+        )
         val serviceLeft = if (live) rememberServiceLeft(d) else null
         val big = (height.value * 0.16f).coerceIn(30f, 96f)
         when (look.speed) {
