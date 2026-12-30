@@ -23,7 +23,7 @@ class VectorTile(
 class RoadName(val name: String, val tier: RoadTier, val shape: Shape)
 
 /** Huella poligonal y altura extruida (metros sobre el terreno). */
-class BuildingShape(val shape: Shape, val heightMeters: Float)
+class BuildingShape(val shape: Shape, val heightMeters: Float, val minHeightMeters: Float = 0f)
 
 /** Una línea o un contorno: x, y, x, y… ([parts] = en qué punto empieza cada pedazo). */
 class Shape(val points: FloatArray, val parts: IntArray) {
@@ -101,8 +101,9 @@ fun parseVectorTile(data: ByteArray): VectorTile? {
                         if (f.type != POLYGON) return@forEach
                         val height = f.value(layer, heightKey)?.toFloatOrNull()?.takeIf { it.isFinite() } ?: 8f
                         val minHeight = f.value(layer, minHeightKey)?.toFloatOrNull()?.takeIf { it.isFinite() } ?: 0f
-                        val visibleHeight = (height - minHeight).coerceIn(2f, 180f)
-                        buildings += BuildingShape(f.shape(), visibleHeight)
+                        val base = minHeight.coerceIn(0f, 120f)
+                        val top = height.coerceIn(base + 2f, 180f)
+                        buildings += BuildingShape(f.shape(), top - base, base)
                     }
                 }
                 "waterway" -> layer.features.forEach { f -> if (f.type == LINE && f.value(layer, classKey) in RIVERS) rivers += f.shape() }
