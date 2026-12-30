@@ -1212,7 +1212,9 @@ private suspend fun PointerInputScope.detectMapGestures(onPan: (Offset, Offset) 
                     active.map { it.position.y }.average().toFloat(),
                 )
                 val previous = previousCentroid
-                if (factor != 1f) {
+                // Small scale jitter is normal on car touchscreens while both fingers move together.
+                // Treat it as a camera drag unless the distance between fingers changes meaningfully.
+                if (abs(factor - 1f) > 0.025f) {
                     onZoom(factor)
                     pinched = true
                 } else if (previous != null) {
