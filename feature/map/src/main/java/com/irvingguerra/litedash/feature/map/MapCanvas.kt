@@ -136,9 +136,12 @@ private const val MARKS_GROW = 0.5
  */
 internal const val NAV_OVERZOOM = 1f
 
-/** Navegando: lo que se aleja el zoom de detenido a [NAV_FAST_KMH] o más (más camino a la vista rápido). */
-private const val NAV_ZOOM_DROP = 3f
-private const val NAV_FAST_KMH = 110f
+/** Límites de velocidad para los tres encuadres automáticos. */
+private const val NAV_SLOW_KMH = 30f
+private const val NAV_MEDIUM_KMH = 60f
+/** Niveles que se aleja el mapa respecto al encuadre cercano. */
+private const val NAV_MEDIUM_DROP = 1.5f
+private const val NAV_FAST_DROP = 3f
 
 /** Navegando con «siempre al norte» (plano), tanto más lejos: plano a lo más cerca se ve muy poco. */
 private const val NAV_NORTH_DROP = 1f
@@ -234,13 +237,17 @@ internal fun zoomStep(z: Float, min: Int, max: Int): ZoomStep {
 internal fun tiltFor(z: Float, driveZoom: Float): Float = (z - (driveZoom - 1)).coerceIn(0f, 1f)
 
 /**
- * El zoom (con fracción) de la navegación a [kmh]: detenido, [NAV_OVERZOOM] más cerca que lo más cerca de la fuente
- * ([driveZoom]) y [NAV_ZOOM_DROP] niveles más lejos desde [NAV_FAST_KMH]; [northUp] (plano) aleja uno. Con [turnAhead]
- * se acerca un poco, pero nunca más que [driveZoom]: la esquina debe quedar a la vista. En pasos de [NAV_ZOOM_GRAIN].
+ * Zoom automático estable por zona de velocidad: hasta 30 km/j cerca, 30–60 km/j medio y más de 60 km/j lejos.
+ * Se mantiene el margen de giro y el modo norte arriba. La cámara anima los cambios para evitar saltos visuales.
  */
 internal fun navZoomFor(kmh: Float?, driveZoom: Int, turnAhead: Boolean, northUp: Boolean): Float {
-    val fast = ((kmh ?: 0f) / NAV_FAST_KMH).coerceIn(0f, 1f)
-    val z = driveZoom + NAV_OVERZOOM - NAV_ZOOM_DROP * fast + (if (turnAhead) NAV_TURN_ZOOM else 0f) - (if (northUp) NAV_NORTH_DROP else 0f)
+    val speed = (kmh ?: 0f).coerceAtLeast(0f)
+    val drop = when {
+        speed <= NAV_SLOW_KMH -> 0f
+        speed <= NAV_MEDIUM_KMH -> NAV_MEDIUM_DROP
+        else -> NAV_FAST_DROP
+    }
+    val z = driveZoom + NAV_OVERZOOM - drop + (if (turnAhead) NAV_TURN_ZOOM else 0f) - (if (northUp) NAV_NORTH_DROP else 0f)
     return ((z / NAV_ZOOM_GRAIN).roundToInt() * NAV_ZOOM_GRAIN).coerceAtMost(driveZoom + if (turnAhead) 0f else NAV_OVERZOOM)
 }
 
