@@ -203,21 +203,25 @@ fun RoadView(
         }
         // Pengingat perawatan di kiri; odometer total tepat di bawah gambar mobil.
         if (live) {
-            Column(Modifier.align(Alignment.TopStart).padding(16.dp), horizontalAlignment = Alignment.Start) {
+            // Pengingat dipindah ke sudut kiri bawah agar tidak bertabrakan dengan speedometer.
+            Column(
+                Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 8.dp),
+                horizontalAlignment = Alignment.Start,
+            ) {
                 @Composable
                 fun Reminder(icon: androidx.compose.ui.graphics.vector.ImageVector, remaining: Double, due: Boolean) {
-                    Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(icon, if (due) c.danger else c.text, 20.dp)
+                    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(icon, if (due) c.danger else c.text, 16.dp)
                         Label(
                             if (due) stringResource(R.string.service_distance_due) else stringResource(
                                 R.string.value_with_unit,
                                 distanceText(remaining, miles),
                                 unit,
                             ),
-                            Typography.subtitle,
+                            Typography.small,
                             if (due) c.danger else c.text,
                             maxLines = 1,
-                            modifier = Modifier.padding(start = 7.dp),
+                            modifier = Modifier.padding(start = 5.dp),
                         )
                     }
                 }
