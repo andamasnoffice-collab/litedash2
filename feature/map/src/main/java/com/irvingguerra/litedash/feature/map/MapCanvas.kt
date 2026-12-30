@@ -907,7 +907,7 @@ fun MapCanvas(
     BoxWithConstraints(
         modifier.background(sky).then(tap).then(press).then(
             if (!interactive) Modifier else Modifier.pointerInput(Unit) {
-                detectMapGestures({ at, delta -> onPan(at, delta) }, { if (zoomable) onPinch(it) }, { if (zoomable) onPinchEnd() }, { onCameraDrag(it) })
+                detectMapGestures({ at, delta -> onPan(at, delta) }, { factor -> if (zoomable) onPinch(factor) }, { if (zoomable) onPinchEnd() }, { delta, rotation -> onCameraDrag(delta, rotation) })
             },
         ),
     ) {
