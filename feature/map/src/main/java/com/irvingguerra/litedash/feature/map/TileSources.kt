@@ -242,13 +242,23 @@ class VectorTiles(
         val roof = if (night) 0xFF596273.toInt() else 0xFFD8D5CE.toInt()
         val sideA = if (night) 0xFF343B49.toInt() else 0xFFA8A49B.toInt()
         val sideB = if (night) 0xFF414958.toInt() else 0xFFBDB8AE.toInt()
+        // A small diagonal extrusion gives roofs visible depth after the map's perspective transform.
+        val pxPerMeter = 4096.0 / metersPerTile
         fill.style = Paint.Style.FILL
+        fill.pathEffect = null
         for (building in buildings) {
             val shape = building.shape
-            if (!shape.touches(l, tp - 90f, r, b)) continue
-            val rise = (building.heightMeters.coerceIn(2f, 180f) / metersPerTile * 4096.0)
+            if (shape.points.size < 6 || shape.parts.isEmpty()) continue
+            val baseRise = (building.minHeightMeters.coerceIn(0f, 120f) * pxPerMeter)
+                .toFloat().coerceIn(0f, 60f)
+            val wallRise = (building.heightMeters.coerceIn(2f, 180f) * pxPerMeter)
                 .toFloat().coerceIn(0.8f, 90f)
-            // Dos caras laterales con sombreado y una cubierta desplazada hacia el horizonte.
+            val roofRise = baseRise + wallRise
+            val shiftX = -roofRise * 0.28f
+            val baseX = -baseRise * 0.28f
+            if (!shape.touches(l - shiftX, tp + roofRise - 4f, r - shiftX, b + baseRise)) continue
+
+            // Draw each footprint edge as a wall from min_height to render_height.
             for (part in shape.parts.indices) {
                 val start = shape.parts[part] * 2
                 val end = (if (part + 1 < shape.parts.size) shape.parts[part + 1] else shape.points.size / 2) * 2
@@ -257,23 +267,35 @@ class VectorTiles(
                     val j = if (i + 2 < end) i + 2 else start
                     val ax = shape.points[i]; val ay = shape.points[i + 1]
                     val bx = shape.points[j]; val by = shape.points[j + 1]
-                    val dx = bx - ax; val dy = by - ay
-                    if (maxOf(ax, bx) < l || minOf(ax, bx) > r || maxOf(ay, by) < tp - rise || minOf(ay, by) > b) continue
+                    if (maxOf(ax, bx) < l || minOf(ax, bx) > r ||
+                        maxOf(ay, by) < tp - roofRise || minOf(ay, by) > b
+                    ) continue
+                    val dx = bx - ax
+                    val dy = by - ay
                     path.reset()
-                    path.moveTo(ax, ay); path.lineTo(bx, by)
-                    path.lineTo(bx, by - rise); path.lineTo(ax, ay - rise); path.close()
+                    path.moveTo(ax + baseX, ay - baseRise)
+                    path.lineTo(bx + baseX, by - baseRise)
+                    path.lineTo(bx + shiftX, by - roofRise)
+                    path.lineTo(ax + shiftX, ay - roofRise)
+                    path.close()
+                    // Fixed upper-left light: adjacent wall faces receive different values for readable volume.
                     fill.color = if (dx + dy < 0f) sideA else sideB
                     canvas.drawPath(path, fill)
                 }
             }
+
+            // Roof keeps the original polygon rings, including inner rings, and is drawn above all walls.
             fill.color = roof
             path.reset()
+            path.fillType = Path.FillType.EVEN_ODD
             for (part in shape.parts.indices) {
                 val start = shape.parts[part] * 2
                 val end = (if (part + 1 < shape.parts.size) shape.parts[part + 1] else shape.points.size / 2) * 2
                 if (end - start < 6) continue
-                path.moveTo(shape.points[start], shape.points[start + 1] - rise)
-                for (i in start + 2 until end step 2) path.lineTo(shape.points[i], shape.points[i + 1] - rise)
+                path.moveTo(shape.points[start] + shiftX, shape.points[start + 1] - roofRise)
+                for (i in start + 2 until end step 2) {
+                    path.lineTo(shape.points[i] + shiftX, shape.points[i + 1] - roofRise)
+                }
                 path.close()
             }
             canvas.drawPath(path, fill)

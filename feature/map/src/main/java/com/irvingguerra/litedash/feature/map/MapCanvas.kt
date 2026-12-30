@@ -63,6 +63,7 @@ import com.irvingguerra.litedash.core.ui.LocalColors
 import com.irvingguerra.litedash.core.ui.Radius
 import com.irvingguerra.litedash.core.ui.Typography
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.log2
@@ -136,9 +137,12 @@ private const val MARKS_GROW = 0.5
  */
 internal const val NAV_OVERZOOM = 1f
 
-/** Navegando: lo que se aleja el zoom de detenido a [NAV_FAST_KMH] o más (más camino a la vista rápido). */
-private const val NAV_ZOOM_DROP = 3f
-private const val NAV_FAST_KMH = 110f
+/** Límites de velocidad para los tres encuadres automáticos. */
+private const val NAV_SLOW_KMH = 15f
+private const val NAV_MEDIUM_KMH = 40f
+/** Niveles que se aleja el mapa respecto al encuadre cercano. */
+private const val NAV_MEDIUM_DROP = 1.5f
+private const val NAV_FAST_DROP = 3f
 
 /** Navegando con «siempre al norte» (plano), tanto más lejos: plano a lo más cerca se ve muy poco. */
 private const val NAV_NORTH_DROP = 1f
@@ -234,13 +238,17 @@ internal fun zoomStep(z: Float, min: Int, max: Int): ZoomStep {
 internal fun tiltFor(z: Float, driveZoom: Float): Float = (z - (driveZoom - 1)).coerceIn(0f, 1f)
 
 /**
- * El zoom (con fracción) de la navegación a [kmh]: detenido, [NAV_OVERZOOM] más cerca que lo más cerca de la fuente
- * ([driveZoom]) y [NAV_ZOOM_DROP] niveles más lejos desde [NAV_FAST_KMH]; [northUp] (plano) aleja uno. Con [turnAhead]
- * se acerca un poco, pero nunca más que [driveZoom]: la esquina debe quedar a la vista. En pasos de [NAV_ZOOM_GRAIN].
+ * Zoom automático estable por zona de velocidad: hasta 15 km/j cerca, 16–40 km/j medio y más de 40 km/j lejos.
+ * Se mantiene el margen de giro y el modo norte arriba. La cámara anima los cambios para evitar saltos visuales.
  */
 internal fun navZoomFor(kmh: Float?, driveZoom: Int, turnAhead: Boolean, northUp: Boolean): Float {
-    val fast = ((kmh ?: 0f) / NAV_FAST_KMH).coerceIn(0f, 1f)
-    val z = driveZoom + NAV_OVERZOOM - NAV_ZOOM_DROP * fast + (if (turnAhead) NAV_TURN_ZOOM else 0f) - (if (northUp) NAV_NORTH_DROP else 0f)
+    val speed = (kmh ?: 0f).coerceAtLeast(0f)
+    val drop = when {
+        speed <= NAV_SLOW_KMH -> 0f
+        speed <= NAV_MEDIUM_KMH -> NAV_MEDIUM_DROP
+        else -> NAV_FAST_DROP
+    }
+    val z = driveZoom + NAV_OVERZOOM - drop + (if (turnAhead) NAV_TURN_ZOOM else 0f) - (if (northUp) NAV_NORTH_DROP else 0f)
     return ((z / NAV_ZOOM_GRAIN).roundToInt() * NAV_ZOOM_GRAIN).coerceAtMost(driveZoom + if (turnAhead) 0f else NAV_OVERZOOM)
 }
 
@@ -353,10 +361,13 @@ class MapCamera(
     internal var gestureBearingOffset by mutableFloatStateOf(0f)
     internal var cameraGestureSerial by mutableIntStateOf(0)
 
-    internal fun adjustCamera(dx: Float, dy: Float, defaultTilt: Int) {
+    internal fun adjustCamera(dy: Float, rotationDegrees: Float, defaultTilt: Int) {
         val currentTilt = if (gestureTiltDegrees.isNaN()) defaultTilt.toFloat() else gestureTiltDegrees
+        // Vertical two-finger drag changes camera pitch; twisting two fingers rotates map bearing.
         gestureTiltDegrees = (currentTilt - dy * 0.12f).coerceIn(45f, 80f)
-        gestureBearingOffset = (gestureBearingOffset + dx * 0.18f).coerceIn(-80f, 80f)
+        gestureBearingOffset = (gestureBearingOffset + rotationDegrees).let {
+            ((it + 180f) % 360f + 360f) % 360f - 180f
+        }
         cameraGestureSerial++
     }
 
@@ -739,9 +750,9 @@ fun MapCanvas(
             if (camera.driving) camera.recenter()
         }
     }
-    val onCameraDrag by rememberUpdatedState { delta: Offset ->
+    val onCameraDrag by rememberUpdatedState { delta: Offset, rotationDegrees: Float ->
         if (navFollow) camera.letGo(base, driveZoom)
-        camera.adjustCamera(delta.x, delta.y, look.tiltDegrees)
+        camera.adjustCamera(delta.y, rotationDegrees, look.tiltDegrees)
     }
     val onPinchEnd by rememberUpdatedState {
         // Al soltar se acomoda, deslizándose, en el nivel donde quedó.
@@ -896,7 +907,7 @@ fun MapCanvas(
     BoxWithConstraints(
         modifier.background(sky).then(tap).then(press).then(
             if (!interactive) Modifier else Modifier.pointerInput(Unit) {
-                detectMapGestures({ at, delta -> onPan(at, delta) }, { if (zoomable) onPinch(it) }, { if (zoomable) onPinchEnd() }, { onCameraDrag(it) })
+                detectMapGestures({ at, delta -> onPan(at, delta) }, { factor -> if (zoomable) onPinch(factor) }, { if (zoomable) onPinchEnd() }, { delta, rotation -> onCameraDrag(delta, rotation) })
             },
         ),
     ) {
@@ -1186,13 +1197,14 @@ internal fun between(from: Pose, to: Pose, t: Float, out: Pose) {
  * o aleja ([onZoom] con cuánto creció la separación; [onEnd] al soltar). Un toque sin moverse no se toca (el toque
  * y el acomodo del widget siguen funcionando).
  */
-private suspend fun PointerInputScope.detectMapGestures(onPan: (Offset, Offset) -> Unit, onZoom: (Float) -> Unit, onEnd: () -> Unit, onCameraDrag: (Offset) -> Unit) {
+private suspend fun PointerInputScope.detectMapGestures(onPan: (Offset, Offset) -> Unit, onZoom: (Float) -> Unit, onEnd: () -> Unit, onCameraDrag: (Offset, Float) -> Unit) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
         var pinched = false
         var panning = false
         var travel = Offset.Zero
         var previousCentroid: Offset? = null
+        var previousAngle: Float? = null
         do {
             val event = awaitPointerEvent()
             var pressed = 0
@@ -1205,26 +1217,38 @@ private suspend fun PointerInputScope.detectMapGestures(onPan: (Offset, Offset) 
                 }
             }
             if (pressed >= 2) {
-                val factor = event.calculateZoom()
                 val active = event.changes.filter { it.pressed }
+                val factor = event.calculateZoom()
                 val centroid = Offset(
                     active.map { it.position.x }.average().toFloat(),
                     active.map { it.position.y }.average().toFloat(),
                 )
+                val first = active[0].position
+                val second = active[1].position
+                val vector = second - first
+                val angle = Math.toDegrees(atan2(vector.y.toDouble(), vector.x.toDouble())).toFloat()
                 val previous = previousCentroid
-                // Small scale jitter is normal on car touchscreens while both fingers move together.
-                // Treat it as a camera drag unless the distance between fingers changes meaningfully.
-                if (abs(factor - 1f) > 0.025f) {
+                val oldAngle = previousAngle
+                // Distinguish pinch from camera movement and twist. Tiny scale jitter is ignored on car touchscreens.
+                val zoomChanged = abs(factor - 1f) > 0.025f
+                val rotation = if (oldAngle == null) 0f else {
+                    var delta = angle - oldAngle
+                    while (delta > 180f) delta -= 360f
+                    while (delta < -180f) delta += 360f
+                    delta
+                }
+                if (zoomChanged) {
                     onZoom(factor)
                     pinched = true
                 } else if (previous != null) {
                     val delta = centroid - previous
-                    if (delta.getDistance() > viewConfiguration.touchSlop) {
-                        onCameraDrag(delta)
+                    if (delta.getDistance() > viewConfiguration.touchSlop || abs(rotation) > 1.5f) {
+                        onCameraDrag(delta, rotation)
                         pinched = true
                     }
                 }
                 previousCentroid = centroid
+                previousAngle = angle
             } else if (!pinched && finger != null) {
                 val delta = finger.positionChange()
                 if (!panning) {
@@ -1234,7 +1258,6 @@ private suspend fun PointerInputScope.detectMapGestures(onPan: (Offset, Offset) 
                     onPan(finger.position, delta)
                 }
             }
-            // Ya movido o pellizcado, todo es del mapa (también al soltar): si no, levantar el dedo contaba como toque.
             if (pinched || panning) for (i in event.changes.indices) event.changes[i].consume()
         } while (pressed > 0)
         if (pinched) onEnd()

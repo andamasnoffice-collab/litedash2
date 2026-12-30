@@ -73,18 +73,18 @@ class MapZoomTest {
     }
 
     @Test
-    fun navigationZoomGoesOutWithSpeed() {
-        // Detenido, un nivel más cerca que la fuente (como Waze); a 110 km/h o más, tres niveles más lejos que eso; en
-        // medio, en línea y en pasos de 0.05.
+    fun navigationZoomUsesRequestedSpeedBands() {
+        // 0–15 km/h cerca; 16–40 km/h medio; más de 40 km/h lejos.
         assertEquals(21f, navZoomFor(null, 20, turnAhead = false, northUp = false), 0f)
         assertEquals(21f, navZoomFor(0f, 20, turnAhead = false, northUp = false), 0f)
-        assertEquals(19.5f, navZoomFor(55f, 20, turnAhead = false, northUp = false), 1e-4f)
+        assertEquals(21f, navZoomFor(15f, 20, turnAhead = false, northUp = false), 0f)
+        assertEquals(19.5f, navZoomFor(16f, 20, turnAhead = false, northUp = false), 1e-4f)
+        assertEquals(19.5f, navZoomFor(40f, 20, turnAhead = false, northUp = false), 1e-4f)
+        assertEquals(18f, navZoomFor(40.1f, 20, turnAhead = false, northUp = false), 1e-4f)
         assertEquals(18f, navZoomFor(110f, 20, turnAhead = false, northUp = false), 1e-4f)
         assertEquals(18f, navZoomFor(180f, 20, turnAhead = false, northUp = false), 1e-4f)
-        assertEquals(20.6f, navZoomFor(14f, 20, turnAhead = false, northUp = false), 1e-4f)
-        // Cerca de la vuelta se acerca, sin pasar de lo más cerca de la fuente (más cerca no se vería la esquina); al norte
-        // (plano), uno más lejos.
-        assertEquals(18.4f, navZoomFor(110f, 20, turnAhead = true, northUp = false), 1e-4f)
+        // Cerca de la vuelta se acerca un poco; el norte arriba mantiene su compensación.
+        assertEquals(18.4f, navZoomFor(41f, 20, turnAhead = true, northUp = false), 1e-4f)
         assertEquals(20f, navZoomFor(0f, 20, turnAhead = true, northUp = false), 0f)
         assertEquals(20f, navZoomFor(0f, 20, turnAhead = false, northUp = true), 0f)
     }

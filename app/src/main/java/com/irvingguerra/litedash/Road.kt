@@ -41,6 +41,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.irvingguerra.litedash.core.ui.Button
+import com.irvingguerra.litedash.core.ui.Icon
+import com.irvingguerra.litedash.core.ui.Icons
 import com.irvingguerra.litedash.core.ui.Label
 import com.irvingguerra.litedash.core.ui.LocalColors
 import com.irvingguerra.litedash.core.ui.LocalPlainCard
@@ -158,7 +160,7 @@ fun RoadView(
         val box = height * 0.55f
         val carBox = Modifier
             .align(Alignment.BottomCenter)
-            .offset(y = -height * 0.03f)
+            .offset(y = -height * 0.08f)
             .width(box * CAR_ASPECT)
             .height(box)
         Box(carBox) {
@@ -180,7 +182,11 @@ fun RoadView(
             distanceText(odometerStore.totalMeters, miles),
             stringResource(if (miles) R.string.unit_mi else R.string.unit_km),
         )
-        val serviceLeft = if (live) rememberServiceLeft(d) else null
+        val mileageServices = remember { MileageServiceStore(context) }
+        val engineOil = mileageServices.status(MileageService.ENGINE_OIL, odometerStore.totalMeters)
+        val transmissionOil = mileageServices.status(MileageService.TRANSMISSION_OIL, odometerStore.totalMeters)
+        val acService = mileageServices.status(MileageService.AC_SERVICE, odometerStore.totalMeters)
+        val unit = stringResource(if (miles) R.string.unit_mi else R.string.unit_km)
         val big = (height.value * 0.16f).coerceIn(30f, 96f)
         when (look.speed) {
             RoadSpeed.TEXT -> Column(Modifier.padding(16.dp)) {
@@ -195,24 +201,39 @@ fun RoadView(
             }
             RoadSpeed.HIDDEN -> Unit
         }
-        // Ringkasan kendaraan di sisi kanan: odometer total, sisa servis, dan trip hari ini.
+        // Pengingat perawatan di kiri; odometer total tepat di bawah gambar mobil.
         if (live) {
-            val stats = rememberTripStats(d.trip, miles)
-            Column(Modifier.align(Alignment.TopEnd).padding(16.dp), horizontalAlignment = Alignment.End) {
-                Label(odometer, Typography.subtitle, maxLines = 1)
-                Label("ODOMETER", Typography.small, c.textMuted, maxLines = 1)
-                if (serviceLeft != null) {
-                    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.Bottom) {
-                        Label("SERVIS", Typography.small, c.textMuted, maxLines = 1)
+            // Pengingat dipindah ke sudut kiri bawah agar tidak bertabrakan dengan speedometer.
+            Column(
+                Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 8.dp),
+                horizontalAlignment = Alignment.Start,
+            ) {
+                @Composable
+                fun Reminder(icon: androidx.compose.ui.graphics.vector.ImageVector, remaining: Double, due: Boolean) {
+                    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(icon, if (due) c.danger else c.text, 16.dp)
                         Label(
-                            if (serviceLeft.due) stringResource(R.string.service_distance_due) else serviceLeft.distance,
-                            Typography.subtitle,
-                            if (serviceLeft.due) c.danger else c.text,
+                            if (due) stringResource(R.string.service_distance_due) else stringResource(
+                                R.string.value_with_unit,
+                                distanceText(remaining, miles),
+                                unit,
+                            ),
+                            Typography.small,
+                            if (due) c.danger else c.text,
                             maxLines = 1,
-                            modifier = Modifier.padding(start = 8.dp),
+                            modifier = Modifier.padding(start = 5.dp),
                         )
                     }
                 }
+                Reminder(Icons.oil, engineOil.remainingMeters, engineOil.isDue)
+                Reminder(Icons.engine, transmissionOil.remainingMeters, transmissionOil.isDue)
+                Reminder(Icons.snow, acService.remainingMeters, acService.isDue)
+            }
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)) {
+                Label(odometer, Typography.subtitle, c.text, maxLines = 1)
+            }
+            val stats = rememberTripStats(d.trip, miles)
+            Column(Modifier.align(Alignment.TopEnd).padding(16.dp), horizontalAlignment = Alignment.End) {
                 Label(stats.distanceWithUnit, Typography.clock.copy(fontSize = (big * 0.45f).coerceAtLeast(20f).sp), maxLines = 1, modifier = Modifier.padding(top = 8.dp))
                 Label("TRIP HARI INI", Typography.small, c.textMuted, maxLines = 1)
                 for ((item, value) in listOf(RoadTrip.TIME to stats.time, RoadTrip.AVERAGE to stats.average, RoadTrip.HEADING to stats.heading)) {
