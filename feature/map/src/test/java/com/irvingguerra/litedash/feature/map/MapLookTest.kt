@@ -25,7 +25,7 @@ class MapLookTest {
 
     @Test
     fun roundTrip() {
-        val look = MapLook(MapOrientation.HEADING, MapZoom.MID, MapStyle.DARK)
+        val look = MapLook(orientation = MapOrientation.HEADING, zoom = MapZoom.MID, style = MapStyle.DARK)
         assertEquals(look, MapLook.parse(look.encode()))
         assertEquals(16, MapZoom.MID.level)
         // La clave vieja `tilted` (antes de la 1.4.157) se lee como plano; el 3D de hoy se guarda como `tilt`.
