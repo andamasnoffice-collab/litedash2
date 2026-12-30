@@ -1125,4 +1125,8 @@
     <string name="trip_tab_distance">Jarak: %1$s</string>
     <string name="trip_tab_duration">Durasi berkendara: %1$s</string>
     <string name="trip_tab_average">Kecepatan rata-rata: %1$s</string>
+    <string name="map_provider">Fuente del mapa</string>
+    <string name="map_provider_openmaps">OpenMaps</string>
+    <string name="map_provider_versatiles">VersaTiles</string>
+    <string name="map_provider_help">Sin conexión se usa OpenMaps automáticamente. VersaTiles conserva los mosaicos descargados en el dispositivo.</string>
 </resources>
