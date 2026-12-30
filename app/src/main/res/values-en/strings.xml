@@ -1086,4 +1086,5 @@
     <string name="trip_started_at_label">Started</string>
     <string name="trip_average_compact">avg %1$s</string>
     <string name="trip_session_summary">Started %1$s · %2$s</string>
+    <string name="trip_reset_summary">Last reset %1$s · %2$s · %3$s · avg %4$s</string>
 </resources>
