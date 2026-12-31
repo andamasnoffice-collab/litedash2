@@ -169,6 +169,9 @@ internal object PrefKeys {
     const val CAR_TAP = "car_tap"
     /** Boolean; sin guardar = prendido si ya hay un adaptador OBD. */
     const val OBD_MODULE = "obd_module"
+    const val CAMERA_MODULE = "camera_module"
+    const val CAMERA_ID = "camera_id"
+    const val CAMERA_TURN = "camera_turn"
     const val SPEED_UNITS = "speed_units"
     const val TEMP_UNITS = "temp_units"
 }
@@ -916,6 +919,13 @@ class Preferences(context: Context) {
     var obdModule by Stored(if (p.contains(PrefKeys.OBD_MODULE)) p.getBoolean(PrefKeys.OBD_MODULE, false) else null) { v ->
         p.edit { if (v == null) remove(PrefKeys.OBD_MODULE) else putBoolean(PrefKeys.OBD_MODULE, v) }
     }
+
+    /** Live camera is opt-in; never requests camera access until the user opens the camera section. */
+    var cameraModule by bool(PrefKeys.CAMERA_MODULE, false)
+
+    /** Selected Android Camera2 id and preview rotation. */
+    var cameraId by string(PrefKeys.CAMERA_ID)
+    var cameraTurn by int(PrefKeys.CAMERA_TURN, 0)
 
     /** Aviso arriba del inicio cuando una llanta tiene problema. */
     var tiresBanner by bool(PrefKeys.TIRES_BANNER, true)
