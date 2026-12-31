@@ -78,6 +78,9 @@
     <!-- Catálogo de autos, actualizaciones (GitHub), clima, mapa, radio por internet, carátulas,
          estadísticas anónimas (apagables), "Enviar un reporte" y el escáner OBD por Wi-Fi. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Live Camera: requested only when the user opens the optional camera module. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <!-- Ícono de Wi-Fi o datos en la barra (permiso normal, sin pregunta). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Ubicación, solo si prendes algo que la use: con la aproximada bastan el clima y el tema por el sol; la precisa
