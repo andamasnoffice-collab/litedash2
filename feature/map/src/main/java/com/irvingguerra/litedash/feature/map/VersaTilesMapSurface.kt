@@ -147,6 +147,15 @@ fun VersaTilesMapSurface(
             mapRef.value?.style?.getSourceAs<GeoJsonSource>(POSITION_SOURCE)?.setGeoJson(positionGeoJson)
         }
     }
+    LaunchedEffect(vehicleGeoJson, vehicleBitmap, vehicleBearing, styleUri, styleReady.value) {
+        if (styleReady.value) {
+            mapRef.value?.style?.let { style ->
+                ensureOverlayLayers(style, vehicleBitmap)
+                style.getSourceAs<GeoJsonSource>(VEHICLE_SOURCE)?.setGeoJson(vehicleGeoJson)
+                style.getLayerAs<SymbolLayer>(VEHICLE_LAYER)?.setProperties(iconRotate(vehicleBearing.toFloat()))
+            }
+        }
+    }
 
     DisposableEffect(mapView, lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
