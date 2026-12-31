@@ -105,4 +105,20 @@ class MapLookTest {
         assertEquals(true, MapLook.parse("you=car;cross=on").cross)
         assertEquals(false, MapLook.parse("cross=raro").cross)
     }
+
+    @Test
+    fun versaTilesUsesIndependentPaletteAndThemeStyles() {
+        assertEquals(
+            "https://tiles.versatiles.org/assets/styles/colorful-dark/style.json",
+            MapLook(palette = MapPalettes.COLORFUL, style = MapStyle.DARK).versatilesStyleUrl(false),
+        )
+        assertEquals(
+            "https://tiles.versatiles.org/assets/styles/natural/style.json",
+            MapLook(palette = MapPalettes.NATURAL, style = MapStyle.LIGHT).versatilesStyleUrl(true),
+        )
+        assertEquals(
+            "https://tiles.versatiles.org/assets/styles/gray/style.json",
+            MapLook(palette = MapPalettes.GRAYSCALE).versatilesStyleUrl(false),
+        )
+    }
 }
