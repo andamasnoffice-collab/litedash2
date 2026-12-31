@@ -179,12 +179,8 @@ fun VersaTilesMapSurface(
         factory = { mapView },
         update = {
             val map = mapRef.value ?: return@AndroidView
-            val key = cameraSignature(effectiveCameraLatitude, effectiveCameraLongitude, zoom, bearing, tilt) + "|" + followPosition
-            // MapLibre owns gestures. Only follow/recenter changes from LiteDash may move it again.
-            if (cameraKey.value != key) {
-                if (followPosition) map.cameraPosition = camera(effectiveCameraLatitude, effectiveCameraLongitude, zoom, bearing, tilt)
-                cameraKey.value = key
-            }
+            // Camera following is driven by the GPS effect below. Keep AndroidView.update
+            // focused on style changes so a native view rebind cannot leave the camera stale.
             if (appliedStyle.value != styleUri) {
                 appliedStyle.value = styleUri
                 styleReady.value = false
@@ -199,6 +195,29 @@ fun VersaTilesMapSurface(
             }
         },
     )
+
+    // Keep the native MapLibre camera subscribed to every smoothed GPS fix. AndroidView.update
+    // is not a reliable GPS observer on its own when the native view is retained/rebound.
+    // When the user drags the map, followPosition becomes false and this effect stops moving it.
+    LaunchedEffect(
+        mapRef.value,
+        effectiveCameraLatitude,
+        effectiveCameraLongitude,
+        zoom,
+        bearing,
+        tilt,
+        followPosition,
+        styleReady.value,
+    ) {
+        val map = mapRef.value
+        if (map != null && styleReady.value && followPosition) {
+            val key = cameraSignature(effectiveCameraLatitude, effectiveCameraLongitude, zoom, bearing, tilt) + "|true"
+            if (cameraKey.value != key) {
+                map.cameraPosition = camera(effectiveCameraLatitude, effectiveCameraLongitude, zoom, bearing, tilt)
+                cameraKey.value = key
+            }
+        }
+    }
 
     LaunchedEffect(routeGeoJson, styleUri, styleReady.value) {
         if (styleReady.value) {
