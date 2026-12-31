@@ -111,7 +111,7 @@ class VersaTilesOfflineStore(context: Context) {
     fun listRegions(onResult: (List<RegionInfo>) -> Unit, onFailure: (String) -> Unit) {
         manager.listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {
             override fun onList(regions: Array<OfflineRegion>?) {
-                val availableRegions = regions.orEmpty()
+                val availableRegions = regions.orEmpty().filter(::isVersaTilesRegion)
                 if (availableRegions.isEmpty()) {
                     onResult(emptyList())
                     return
@@ -119,9 +119,7 @@ class VersaTilesOfflineStore(context: Context) {
                 val results = mutableListOf<RegionInfo>()
                 var remaining = availableRegions.size
                 availableRegions.forEach { region ->
-                    val metadata = runCatching {
-                        JSONObject(String(region.metadata, Charsets.UTF_8)).optString("name", "Wilayah ${region.id}")
-                    }.getOrDefault("Wilayah ${region.id}")
+                    val metadata = readMetadata(region).optString("name", "Wilayah ${region.id}")
                     region.getStatus(object : OfflineRegion.OfflineRegionStatusCallback {
                         override fun onStatus(status: OfflineRegionStatus?) {
                             if (status != null) results += RegionInfo(
@@ -160,7 +158,7 @@ class VersaTilesOfflineStore(context: Context) {
     fun delete(regionId: Long, onDeleted: () -> Unit, onFailure: (String) -> Unit) {
         manager.listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {
             override fun onList(regions: Array<OfflineRegion>?) {
-                val region = regions.orEmpty().firstOrNull { it.id == regionId }
+                val region = regions.orEmpty().firstOrNull { it.id == regionId && isVersaTilesRegion(it) }
                 if (region == null) {
                     onFailure("Wilayah offline tidak ditemukan.")
                     return
@@ -175,6 +173,13 @@ class VersaTilesOfflineStore(context: Context) {
             override fun onError(error: String) = onFailure(error)
         })
     }
+
+    private fun readMetadata(region: OfflineRegion): JSONObject = runCatching {
+        JSONObject(String(region.metadata, Charsets.UTF_8))
+    }.getOrElse { JSONObject() }
+
+    private fun isVersaTilesRegion(region: OfflineRegion): Boolean =
+        readMetadata(region).optString("provider") == "versatiles"
 
     private fun updateRegion(regionId: Long, state: Int, onFailure: (String) -> Unit) {
         manager.listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {
