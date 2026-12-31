@@ -194,11 +194,11 @@ private data class OverlayPayload(
     val positionGeoJson: String,
 )
 
-private fun installOverlayLayers(style: Style) {
-    ensureOverlayLayers(style)
+private fun installOverlayLayers(style: Style, vehicleBitmap: Bitmap?) {
+    ensureOverlayLayers(style, vehicleBitmap)
 }
 
-private fun ensureOverlayLayers(style: Style) {
+private fun ensureOverlayLayers(style: Style, vehicleBitmap: Bitmap? = null) {
     if (style.getSource(ROUTE_SOURCE) == null) {
         style.addSource(GeoJsonSource(ROUTE_SOURCE, emptyLineCollection()))
     }
