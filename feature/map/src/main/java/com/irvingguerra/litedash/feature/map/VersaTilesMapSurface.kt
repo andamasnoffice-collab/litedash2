@@ -392,8 +392,8 @@ private fun installVersaTiles3dBuildings(style: Style) {
         minZoom = 14f
         setProperties(
             fillExtrusionColor("#c9c8c1"),
-            fillExtrusionHeight(Expression.coalesce(arrayOf(Expression.get("height"), Expression.literal(5)))),
-            fillExtrusionBase(Expression.coalesce(arrayOf(Expression.get("min_height"), Expression.literal(0)))),
+            fillExtrusionHeight(Expression.coalesce(Expression.get("height"), Expression.literal(5))),
+            fillExtrusionBase(Expression.coalesce(Expression.get("min_height"), Expression.literal(0))),
             fillExtrusionOpacity(0.96f),
         )
     }
