@@ -205,9 +205,14 @@ fun VersaTilesMapSurface(
             mapRef.value?.style?.getSourceAs<GeoJsonSource>(ROUTE_SOURCE)?.setGeoJson(routeGeoJson)
         }
     }
-    LaunchedEffect(positionGeoJson, styleUri, styleReady.value) {
+    LaunchedEffect(positionGeoJson, shownBearing, styleUri, styleReady.value) {
         if (styleReady.value) {
-            mapRef.value?.style?.getSourceAs<GeoJsonSource>(POSITION_SOURCE)?.setGeoJson(positionGeoJson)
+            mapRef.value?.style?.let { style ->
+                style.getSourceAs<GeoJsonSource>(POSITION_SOURCE)?.setGeoJson(positionGeoJson)
+                // The arrow bitmap points north (0°); rotate it with the smoothed GPS heading.
+                // Map alignment keeps that heading in map coordinates while the camera follows it.
+                style.getLayerAs<SymbolLayer>(POSITION_LAYER)?.setProperties(iconRotate(shownBearing.toFloat()))
+            }
         }
     }
     LaunchedEffect(destinationGeoJson, styleUri, styleReady.value) {
