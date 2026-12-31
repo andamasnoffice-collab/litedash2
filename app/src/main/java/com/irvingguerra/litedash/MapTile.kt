@@ -512,6 +512,9 @@ private fun LiveMap(
             VersaTilesMapSurface(
                 latitude = position.latitude,
                 longitude = position.longitude,
+                cameraLatitude = pin?.first ?: position.latitude,
+                cameraLongitude = pin?.second ?: position.longitude,
+                destination = pin,
                 zoom = (fixedZoom ?: look.zoom.level ?: 16).toDouble(),
                 bearing = camera.turn.toDouble(),
                 tilt = if (look.tilted) look.tiltDegrees.toDouble() else 0.0,
