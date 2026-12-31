@@ -241,7 +241,7 @@ internal fun tiltFor(z: Float, driveZoom: Float): Float = (z - (driveZoom - 1)).
  * Zoom automático estable por zona de velocidad: hasta 15 km/j cerca, 16–40 km/j medio y más de 40 km/j lejos.
  * Se mantiene el margen de giro y el modo norte arriba. La cámara anima los cambios para evitar saltos visuales.
  */
-internal fun navZoomFor(kmh: Float?, driveZoom: Int, turnAhead: Boolean, northUp: Boolean): Float {
+fun navZoomFor(kmh: Float?, driveZoom: Int, turnAhead: Boolean, northUp: Boolean): Float {
     val speed = (kmh ?: 0f).coerceAtLeast(0f)
     val drop = when {
         speed <= NAV_SLOW_KMH -> 0f
@@ -283,6 +283,12 @@ class MapCamera(
     /** Un centrado se quedó a medias porque su mapa dejó de verse: sube y el otro mapa lo retoma. */
     internal var handOffs by mutableIntStateOf(0)
 
+    /** Last native MapLibre camera target; retained while the user is freely panning. */
+    var nativeLatitude by mutableStateOf<Double?>(null)
+        private set
+    var nativeLongitude by mutableStateOf<Double?>(null)
+        private set
+
     /** Regresa a ti deslizándose (lo anima `MapCanvas`) y vuelve al zoom de fábrica (navegando, a seguirte inclinada). */
     fun recenter() {
         place = null
@@ -305,6 +311,22 @@ class MapCamera(
         letGoByHand = false
         turn = bearingDegrees
         resetGestureCamera()
+        recenters++
+    }
+
+    /**
+     * Recenter only the geographic position. Keep the current native zoom and pitch so
+     * the GPS/recenter control does not unexpectedly flatten a 3D navigation camera.
+     */
+    fun recenterPositionOnly() {
+        place = null
+        reach = 0.0
+        panX = 0.0
+        panY = 0.0
+        following = true
+        letGoByHand = false
+        nativeLatitude = null
+        nativeLongitude = null
         recenters++
     }
 
@@ -348,8 +370,12 @@ class MapCamera(
         bearingDegrees: Double,
         tiltDegrees: Double,
     ) {
+        nativeLatitude = lat
+        nativeLongitude = lon
         panX = (tileX(lon, 0) - tileX(fromLon, 0)).coerceIn(-panLimit, panLimit)
         panY = (tileY(lat, 0) - tileY(fromLat, 0)).coerceIn(-panLimit, panLimit)
+        following = false
+        letGoByHand = true
         val boundedZoom = zoomLevel.coerceIn(MIN_ZOOM.toDouble(), MAX_ZOOM.toDouble())
         val snappedZoom = boundedZoom.roundToInt()
         zoom = snappedZoom

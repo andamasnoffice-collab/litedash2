@@ -43,6 +43,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -86,8 +87,12 @@ import com.irvingguerra.litedash.feature.map.Maneuver
 import com.irvingguerra.litedash.feature.map.ManeuverType
 import com.irvingguerra.litedash.feature.map.MapCamera
 import com.irvingguerra.litedash.feature.map.MapCanvas
+import com.irvingguerra.litedash.feature.map.VersaTilesMapSurface
+import com.irvingguerra.litedash.feature.map.navZoomFor
 import com.irvingguerra.litedash.feature.map.MapLook
 import com.irvingguerra.litedash.feature.map.MapOrientation
+import com.irvingguerra.litedash.feature.map.MapProvider
+import com.irvingguerra.litedash.feature.map.versatilesStyleUrl
 import com.irvingguerra.litedash.feature.map.MapPacks
 import com.irvingguerra.litedash.feature.map.MapZoom
 import com.irvingguerra.litedash.feature.map.PackError
@@ -227,7 +232,15 @@ internal fun GuideView(
             }
             if (!carView && !camera.following && !session.overview) {
                 IconButton(
-                    Icons.recenter, camera::recenter, size = round, background = c.surface.copy(alpha = CARD_ALPHA), color = c.accent,
+                    Icons.recenter,
+                    {
+                        if (MapLook.parse(d.prefs.mapLook.orEmpty()).provider == MapProvider.VERSATILES) {
+                            camera.recenterPositionOnly()
+                        } else {
+                            camera.recenter()
+                        }
+                    },
+                    size = round, background = c.surface.copy(alpha = CARD_ALPHA), color = c.accent,
                     label = stringResource(R.string.guide_follow),
                 )
             }
@@ -300,8 +313,8 @@ private fun ArrowView(
     val look = remember(d.prefs.mapLook, heading) {
         MapLook.parse(d.prefs.mapLook.orEmpty()).copy(orientation = if (heading) MapOrientation.HEADING else MapOrientation.NORTH_UP)
     }
-    // Las mismas teselas que el widget plano (los colores no dependen de hacia dónde mira).
-    val store = rememberTileStore(d, look, c.dark, tileId)
+    // Each provider owns its own renderer and tile pipeline, including while navigation is active.
+    val store = if (look.provider == MapProvider.OPENMAPS) rememberTileStore(d, look, c.dark, tileId) else null
     val position = d.trip.position
     val kmh = d.bus.watch(Signal.SPEED)
     val s = session.state
@@ -320,15 +333,47 @@ private fun ArrowView(
         val onRoute = s != null && !s.offRoute
         // «Tu posición: Tu auto» también guiando (#78): tu auto de espaldas en vez de la flecha (en «Ver ruta», la flecha).
         val marker = if (look.car) rememberRearMarker(d, d.cars.pkg(d.prefs.carModel)) else null
-        MapCanvas(
-            store, if (onRoute) s.lat else position.latitude, if (onRoute) s.lon else position.longitude,
-            youBearing(d, session, s), kmh, look, Modifier.fillMaxSize(), camera, steadyHeading = !onRoute,
-            fixedZoom = fit?.whole, interactive = interactive && !session.overview, navigation = true,
-            active = active, onTap = onTap,
-            turnAhead = onRoute && turnAhead(session.route, s),
-            route = session.route.points, routeDone = s?.let { it.point + it.fraction } ?: 0f,
-            focus = view, marker = marker, roadMarks = rememberMapCameras(d), crossStreets = rememberCrossStreets(look),
-        )
+        val mapLatitude = if (onRoute) s.lat else position.latitude
+        val mapLongitude = if (onRoute) s.lon else position.longitude
+        val nextTurnAhead = onRoute && turnAhead(session.route, s)
+        if (look.provider == MapProvider.VERSATILES) {
+            VersaTilesMapSurface(
+                latitude = mapLatitude,
+                longitude = mapLongitude,
+                cameraLatitude = camera.nativeLatitude ?: mapLatitude,
+                cameraLongitude = camera.nativeLongitude ?: mapLongitude,
+                zoom = fit?.whole?.toDouble()
+                    ?: camera.nativeZoomLevel
+                    ?: navZoomFor(kmh, 20 - look.guideZoom.drop, nextTurnAhead, northUp = !heading).toDouble(),
+                bearing = (camera.turn.takeIf { camera.turn != 0f } ?: youBearing(d, session, s) ?: 0f).toDouble(),
+                tilt = camera.nativeTiltDegrees ?: if (session.overview) 0.0 else look.tiltDegrees.toDouble(),
+                modifier = Modifier.fillMaxSize(),
+                styleUri = look.versatilesStyleUrl(c.dark),
+                routePoints = session.route.points,
+                showPosition = true,
+                followPosition = camera.following && !session.overview,
+                vehicleBitmap = marker?.asAndroidBitmap(),
+                vehicleBearing = (youBearing(d, session, s) ?: 0f).toDouble(),
+                speedKmh = kmh,
+                steadyHeading = !onRoute,
+                interactive = interactive && !session.overview,
+                onCameraChanged = { latitude, longitude, zoom, bearing, tilt ->
+                    camera.syncNativeCamera(
+                        latitude, longitude, mapLatitude, mapLongitude, zoom, bearing, tilt,
+                    )
+                },
+            )
+        } else {
+            MapCanvas(
+                store!!, mapLatitude, mapLongitude,
+                youBearing(d, session, s), kmh, look, Modifier.fillMaxSize(), camera, steadyHeading = !onRoute,
+                fixedZoom = fit?.whole, interactive = interactive && !session.overview, navigation = true,
+                active = active, onTap = onTap,
+                turnAhead = nextTurnAhead,
+                route = session.route.points, routeDone = s?.let { it.point + it.fraction } ?: 0f,
+                focus = view, marker = marker, roadMarks = rememberMapCameras(d), crossStreets = rememberCrossStreets(look),
+            )
+        }
     }
 }
 
