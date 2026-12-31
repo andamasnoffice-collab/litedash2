@@ -7,6 +7,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -54,7 +55,10 @@ fun VersaTilesMapSurface(
     routePoints: IntArray? = null,
     showPosition: Boolean = true,
     followPosition: Boolean = true,
+    interactive: Boolean = true,
+    onCameraChanged: ((Double, Double) -> Unit)? = null,
 ) {
+    val latestOnCameraChanged by rememberUpdatedState(onCameraChanged)
     val context = LocalContext.current
     val lifecycleOwner = context.findLifecycleOwner()
     val mapRef = remember { mutableStateOf<MapLibreMap?>(null) }
@@ -69,6 +73,16 @@ fun VersaTilesMapSurface(
             onCreate(Bundle())
             getMapAsync { map ->
                 mapRef.value = map
+                map.uiSettings.isScrollGesturesEnabled = interactive
+                map.uiSettings.isZoomGesturesEnabled = interactive
+                map.uiSettings.isRotateGesturesEnabled = interactive
+                map.uiSettings.isTiltGesturesEnabled = interactive
+                map.addOnCameraIdleListener {
+                    if (interactive) {
+                        val target = map.cameraPosition.target
+                        latestOnCameraChanged?.invoke(target.latitude, target.longitude)
+                    }
+                }
                 map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
                     installOverlayLayers(style)
                     applyOverlays(style, latest)
