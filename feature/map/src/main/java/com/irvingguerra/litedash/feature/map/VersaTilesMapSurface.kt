@@ -24,8 +24,14 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillExtrusionLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionBase
+import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionColor
+import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionHeight
+import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionOpacity
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
@@ -120,6 +126,9 @@ fun VersaTilesMapSurface(
                     userGestureActive.value =
                         reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE
                 }
+                // The native SDK defaults to a 60-degree maximum pitch. Set it explicitly
+                // so the 3D setting is not silently clamped by the camera constraint.
+                map.setMaxPitchPreference(60.0)
                 map.addOnCameraIdleListener {
                     if (interactive && userGestureActive.value) {
                         val position = map.cameraPosition
@@ -137,6 +146,7 @@ fun VersaTilesMapSurface(
                 }
                 map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
                     installOverlayLayers(style, latestOverlay.value.vehicleBitmap)
+                    installVersaTiles3dBuildings(style)
                     applyOverlays(style, latestOverlay.value)
                     styleReady.value = true
                     map.cameraPosition = camera(cameraLatitude, cameraLongitude, zoom, bearing, tilt)
@@ -162,8 +172,10 @@ fun VersaTilesMapSurface(
                 styleReady.value = false
                 map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
                     installOverlayLayers(style, latestOverlay.value.vehicleBitmap)
+                    installVersaTiles3dBuildings(style)
                     applyOverlays(style, latestOverlay.value)
                     styleReady.value = true
+                    if (followPosition) map.cameraPosition = camera(cameraLatitude, cameraLongitude, zoom, bearing, tilt)
                 }
             }
         },
@@ -369,6 +381,26 @@ private fun pointCollection(latitude: Double, longitude: Double): String =
 private fun emptyLineCollection(): String = """{"type":"FeatureCollection","features":[]}"""
 private fun emptyPointCollection(): String = """{"type":"FeatureCollection","features":[]}"""
 
+/**
+ * VersaTiles publishes Shortbread vector tiles with the optional 3D-building attributes.
+ * Its stock palettes draw building footprints in 2D, so add a native extrusion layer.
+ */
+private fun installVersaTiles3dBuildings(style: Style) {
+    if (style.getSource("versatiles-shortbread") == null || style.getLayer("litedash-buildings-3d") != null) return
+    val layer = FillExtrusionLayer("litedash-buildings-3d", "versatiles-shortbread").apply {
+        sourceLayer = "buildings"
+        minZoom = 14f
+        setProperties(
+            fillExtrusionColor("#c9c8c1"),
+            fillExtrusionHeight(Expression.coalesce(arrayOf(Expression.get("height"), Expression.literal(5)))),
+            fillExtrusionBase(Expression.coalesce(arrayOf(Expression.get("min_height"), Expression.literal(0)))),
+            fillExtrusionOpacity(0.96f),
+        )
+    }
+    val firstSymbol = style.layers.firstOrNull { it is SymbolLayer }
+    if (firstSymbol != null) style.addLayerBelow(layer, firstSymbol.id) else style.addLayer(layer)
+}
+
 private fun cameraSignature(latitude: Double, longitude: Double, zoom: Double, bearing: Double, tilt: Double): String =
     listOf(latitude, longitude, zoom, bearing, tilt).joinToString("|")
 
@@ -382,7 +414,8 @@ private fun camera(
     .target(LatLng(latitude, longitude))
     .zoom(zoom)
     .bearing(bearing)
-    .tilt(tilt.coerceIn(0.0, 80.0))
+    // MapLibre Native Android currently supports a maximum pitch of 60 degrees.
+    .tilt(tilt.coerceIn(0.0, 60.0))
     .build()
 
 private tailrec fun Context.findLifecycleOwner(): LifecycleOwner? = when (this) {
