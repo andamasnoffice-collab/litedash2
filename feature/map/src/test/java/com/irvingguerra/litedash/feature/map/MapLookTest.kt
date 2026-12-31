@@ -5,13 +5,14 @@ import org.junit.Test
 
 class MapLookTest {
     @Test
-    fun providerPreferencePersistsAndFallsBackOffline() {
+    fun providerPreferencePersistsWithoutImplicitProviderSwitch() {
         assertEquals(MapProvider.OPENMAPS, MapLook().provider)
         val look = MapLook(provider = MapProvider.VERSATILES)
         assertEquals("provider=versatiles", look.encode())
         assertEquals(look, MapLook.parse(look.encode()))
         assertEquals(MapProvider.VERSATILES, effectiveMapProvider(look.provider, online = true))
-        assertEquals(MapProvider.OPENMAPS, effectiveMapProvider(look.provider, online = false))
+        assertEquals(MapProvider.VERSATILES, effectiveMapProvider(look.provider, online = false))
+        assertEquals(MapProvider.OPENMAPS, effectiveMapProvider(MapProvider.OPENMAPS, online = false))
         assertEquals("https://tiles.versatiles.org/assets/styles/colorful/style.json", VERSATILES_STYLE_URL)
     }
 
