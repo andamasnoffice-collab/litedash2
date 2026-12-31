@@ -529,7 +529,12 @@ private fun LiveMap(
                 cameraLatitude = cameraTarget?.first ?: pin?.first ?: position.latitude,
                 cameraLongitude = cameraTarget?.second ?: pin?.second ?: position.longitude,
                 destination = pin,
-                zoom = (fixedZoom ?: look.zoom.level ?: 16).toDouble(),
+                // Match OpenMaps speed-based distance zoom at the source value; route-fit zoom stays fixed.
+                zoom = fixedZoom?.toDouble() ?: when {
+                    kmh != null && kmh >= 80f -> 14.0
+                    kmh != null && kmh >= 40f -> 15.0
+                    else -> 16.0
+                },
                 bearing = camera.turn.toDouble(),
                 tilt = if (look.tilted) look.tiltDegrees.toDouble() else 0.0,
                 modifier = Modifier.fillMaxSize(),
