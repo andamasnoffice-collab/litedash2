@@ -153,6 +153,11 @@ fun VersaTilesMapSurface(
             mapRef.value?.style?.getSourceAs<GeoJsonSource>(POSITION_SOURCE)?.setGeoJson(positionGeoJson)
         }
     }
+    LaunchedEffect(destinationGeoJson, styleUri, styleReady.value) {
+        if (styleReady.value) {
+            mapRef.value?.style?.getSourceAs<GeoJsonSource>(DESTINATION_SOURCE)?.setGeoJson(destinationGeoJson)
+        }
+    }
     LaunchedEffect(vehicleGeoJson, vehicleBitmap, vehicleBearing, styleUri, styleReady.value) {
         if (styleReady.value) {
             mapRef.value?.style?.let { style ->
