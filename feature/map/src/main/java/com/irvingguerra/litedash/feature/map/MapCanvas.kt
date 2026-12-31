@@ -290,6 +290,24 @@ class MapCamera(
         recenters++
     }
 
+    /**
+     * Immediate recenter for native renderers (MapLibre) that own their gesture animation.
+     * The Compose canvas keeps using [recenter] so its existing glide animation is unchanged.
+     */
+    fun recenterImmediately(bearingDegrees: Float = 0f) {
+        place = null
+        reach = 0.0
+        panX = 0.0
+        panY = 0.0
+        zoom = null
+        scale = 1f
+        following = true
+        letGoByHand = false
+        turn = bearingDegrees
+        resetGestureCamera()
+        recenters++
+    }
+
     /** Lo más que se aleja el centro mientras enseña un lugar ([show]); 0 = solo [maxPan]. */
     private var reach by mutableDoubleStateOf(0.0)
 
@@ -317,6 +335,29 @@ class MapCamera(
         following = false
     }
 
+    /**
+     * Receives the camera state after a native MapLibre gesture, keeping LiteDash controls
+     * (recenter button and compass) synchronized with the provider-owned camera.
+     */
+    fun syncNativeCamera(
+        lat: Double,
+        lon: Double,
+        fromLat: Double,
+        fromLon: Double,
+        zoomLevel: Double,
+        bearingDegrees: Double,
+        tiltDegrees: Double,
+    ) {
+        panX = (tileX(lon, 0) - tileX(fromLon, 0)).coerceIn(-panLimit, panLimit)
+        panY = (tileY(lat, 0) - tileY(fromLat, 0)).coerceIn(-panLimit, panLimit)
+        val boundedZoom = zoomLevel.coerceIn(MIN_ZOOM.toDouble(), MAX_ZOOM.toDouble())
+        val snappedZoom = boundedZoom.roundToInt()
+        zoom = snappedZoom
+        scale = 2.0.pow(boundedZoom - snappedZoom).toFloat()
+        turn = bearingDegrees.toFloat()
+        gestureTiltDegrees = tiltDegrees.toFloat().coerceIn(0f, 80f)
+    }
+
     /** Pone el centro en [place] estando tú en ([lat], [lon]). */
     internal fun aim(lat: Double, lon: Double) {
         val (pLat, pLon) = place ?: return
@@ -326,6 +367,10 @@ class MapCamera(
 
     /** El zoom que pusiste con dos dedos o al centrar (null = el de fábrica): igual en el widget y en grande. */
     internal var zoom by mutableStateOf<Int?>(null)
+
+    /** Native renderer camera values synchronized after a user gesture. */
+    val nativeZoomLevel: Double? get() = zoom?.toDouble()?.plus(log2(scale))
+    val nativeTiltDegrees: Double? get() = gestureTiltDegrees.takeUnless { it.isNaN() }?.toDouble()
 
     /**
      * Cuánto se ve agrandado el nivel [zoom] ([SCALE_DOWN]–[SCALE_UP]; 1 = tal cual): el zoom con fracción mientras se
@@ -1174,6 +1219,36 @@ private fun rememberGlide(
  * No anima nada: solo se queda con el que se ve mientras el nuevo no se aleje lo bastante. [steady] = false lo deja
  * pasar tal cual (p. ej. sobre la ruta, cuyo rumbo ya viene quieto).
  */
+/** Smoothed GPS pose shared by native map renderers; uses the same glide and heading hold as MapCanvas. */
+internal data class SmoothedGpsPosition(
+    val latitude: Double,
+    val longitude: Double,
+    val bearing: Float?,
+)
+
+@Composable
+internal fun rememberSmoothedGpsPosition(
+    latitude: Double,
+    longitude: Double,
+    bearing: Float?,
+    speedKmh: Float?,
+    active: Boolean = true,
+    steadyHeading: Boolean = true,
+): SmoothedGpsPosition {
+    val stableBearing = rememberSteadyHeading(bearing, steadyHeading)
+    val glide = rememberGlide(
+        latitude,
+        longitude,
+        stableBearing,
+        active,
+        creeping = speedKmh != null && speedKmh < CREEP_KMH,
+        path = null,
+        done = 0f,
+    )
+    val pose = glide.read()
+    return SmoothedGpsPosition(pose.lat, pose.lon, pose.bearing.takeUnless { it.isNaN() })
+}
+
 @Composable
 fun rememberSteadyHeading(fresh: Float?, steady: Boolean = true): Float? {
     val hold = remember { HeadingHold() }

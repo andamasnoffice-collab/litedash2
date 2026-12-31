@@ -17,6 +17,9 @@ enum class GuideZoom(val stored: String, val drop: Int) { NEAR("near", 0), MID("
 /** Qué tan grande va tu auto en el mapa (D#147): [scale] de lo que mide de fábrica ([markerWidthDp]). */
 enum class CarSize(val stored: String, val scale: Float) { SMALL("small", 0.5f), MEDIUM("medium", 0.75f), LARGE("large", 1f) }
 
+/** Fuente visual del mapa: OpenMaps (renderer actual) o VersaTiles (MapLibre). */
+enum class MapProvider(val stored: String) { OPENMAPS("openmaps"), VERSATILES("versatiles") }
+
 /** Los colores: como el tema de LiteDash (día y noche), o siempre claros u oscuros. */
 enum class MapStyle(val stored: String) { THEME("theme"), LIGHT("light"), DARK("dark") }
 
@@ -27,12 +30,37 @@ enum class MapStyle(val stored: String) { THEME("theme"), LIGHT("light"), DARK("
 enum class MapPalettes(val stored: String) { FACTORY("factory"), COLORFUL("colorful"), NATURAL("natural"), MUTED("muted"), GRAYSCALE("grayscale"), TONER("toner"), INTERFACE("interface"), CUSTOM("custom"), COAST("coast") }
 
 /**
+ * Provider selection is explicit. Network availability must not silently switch the renderer:
+ * OpenMaps uses its own online/offline tile pipeline; VersaTiles uses MapLibre and its own
+ * downloaded offline regions. The selected provider remains selected when connectivity changes.
+ */
+fun effectiveMapProvider(preferred: MapProvider, online: Boolean): MapProvider = preferred
+
+/** Official VersaTiles colorful style, rendered by MapLibre Native. */
+const val VERSATILES_STYLE_URL = "https://tiles.versatiles.org/assets/styles/colorful/style.json"
+
+/** Select a native VersaTiles palette URL without changing the independent OpenMaps renderer. */
+fun MapLook.versatilesStyleUrl(themeDark: Boolean): String {
+    val paletteName = when (palette) {
+        MapPalettes.NATURAL, MapPalettes.COAST -> "natural"
+        MapPalettes.MUTED -> "muted"
+        MapPalettes.GRAYSCALE -> "gray"
+        MapPalettes.TONER -> "toner"
+        else -> "colorful"
+    }
+    val themeName = if (dark(themeDark)) "$paletteName-dark" else paletteName
+    return "https://tiles.versatiles.org/assets/styles/$themeName/style.json"
+}
+
+/**
  * Cómo se ve el widget Mapa; se guarda en su `Tile.data` como "orientation=heading;zoom=mid…".
  * Lo de fábrica (orientación y zoom automáticos, como el tema) no se escribe. El «detail» de
  * hasta la 1.5.15 (el mapa «Completo» de OpenStreetMap, ya quitado) se ignora: todo es el minimalista.
  */
 @Immutable
 data class MapLook(
+    /** Fuente elegida por el usuario; se mantiene al cambiar la conectividad. */
+    val provider: MapProvider = MapProvider.OPENMAPS,
     val orientation: MapOrientation = MapOrientation.NORTH,
     val zoom: MapZoom = MapZoom.AUTO,
     val style: MapStyle = MapStyle.THEME,
@@ -65,6 +93,7 @@ data class MapLook(
     }
 
     fun encode(): String = listOfNotNull(
+        provider.takeIf { it != MapProvider.OPENMAPS }?.let { "$PROVIDER=${it.stored}" },
         orientation.takeIf { it != MapOrientation.NORTH }?.let { "$ORIENTATION=${it.stored}" },
         zoom.takeIf { it != MapZoom.AUTO }?.let { "$ZOOM=${it.stored}" },
         style.takeIf { it != MapStyle.THEME }?.let { "$STYLE=${it.stored}" },
@@ -93,6 +122,7 @@ data class MapLook(
     }
 
     companion object {
+        private const val PROVIDER = "provider"
         private const val ORIENTATION = "orientation"
         private const val ZOOM = "zoom"
         private const val STYLE = "style"
@@ -113,6 +143,7 @@ data class MapLook(
         fun parse(data: String): MapLook {
             val f = data.split(';').mapNotNull { part -> part.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
             return MapLook(
+                provider = MapProvider.entries.firstOrNull { it.stored == f[PROVIDER] } ?: MapProvider.OPENMAPS,
                 orientation = MapOrientation.entries.firstOrNull { it.stored == f[ORIENTATION] } ?: MapOrientation.NORTH,
                 zoom = MapZoom.entries.firstOrNull { it.stored == f[ZOOM] } ?: MapZoom.AUTO,
                 style = MapStyle.entries.firstOrNull { it.stored == f[STYLE] } ?: MapStyle.THEME,

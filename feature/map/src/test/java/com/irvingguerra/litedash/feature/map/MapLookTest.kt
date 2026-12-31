@@ -5,6 +5,18 @@ import org.junit.Test
 
 class MapLookTest {
     @Test
+    fun providerPreferencePersistsWithoutImplicitProviderSwitch() {
+        assertEquals(MapProvider.OPENMAPS, MapLook().provider)
+        val look = MapLook(provider = MapProvider.VERSATILES)
+        assertEquals("provider=versatiles", look.encode())
+        assertEquals(look, MapLook.parse(look.encode()))
+        assertEquals(MapProvider.VERSATILES, effectiveMapProvider(look.provider, online = true))
+        assertEquals(MapProvider.VERSATILES, effectiveMapProvider(look.provider, online = false))
+        assertEquals(MapProvider.OPENMAPS, effectiveMapProvider(MapProvider.OPENMAPS, online = false))
+        assertEquals("https://tiles.versatiles.org/assets/styles/colorful/style.json", VERSATILES_STYLE_URL)
+    }
+
+    @Test
     fun defaultsAreNotWritten() {
         assertEquals("", MapLook().encode())
         assertEquals(MapLook(), MapLook.parse(""))
@@ -14,7 +26,7 @@ class MapLookTest {
 
     @Test
     fun roundTrip() {
-        val look = MapLook(MapOrientation.HEADING, MapZoom.MID, MapStyle.DARK)
+        val look = MapLook(orientation = MapOrientation.HEADING, zoom = MapZoom.MID, style = MapStyle.DARK)
         assertEquals(look, MapLook.parse(look.encode()))
         assertEquals(16, MapZoom.MID.level)
         // La clave vieja `tilted` (antes de la 1.4.157) se lee como plano; el 3D de hoy se guarda como `tilt`.
@@ -92,5 +104,21 @@ class MapLookTest {
         assertEquals("cross=on", MapLook(cross = true).encode())
         assertEquals(true, MapLook.parse("you=car;cross=on").cross)
         assertEquals(false, MapLook.parse("cross=raro").cross)
+    }
+
+    @Test
+    fun versaTilesUsesIndependentPaletteAndThemeStyles() {
+        assertEquals(
+            "https://tiles.versatiles.org/assets/styles/colorful-dark/style.json",
+            MapLook(palette = MapPalettes.COLORFUL, style = MapStyle.DARK).versatilesStyleUrl(false),
+        )
+        assertEquals(
+            "https://tiles.versatiles.org/assets/styles/natural/style.json",
+            MapLook(palette = MapPalettes.NATURAL, style = MapStyle.LIGHT).versatilesStyleUrl(true),
+        )
+        assertEquals(
+            "https://tiles.versatiles.org/assets/styles/gray/style.json",
+            MapLook(palette = MapPalettes.GRAYSCALE).versatilesStyleUrl(false),
+        )
     }
 }

@@ -55,6 +55,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -95,6 +96,7 @@ import com.irvingguerra.litedash.feature.map.GuideZoom
 import com.irvingguerra.litedash.feature.map.MapLook
 import com.irvingguerra.litedash.feature.map.MapOrientation
 import com.irvingguerra.litedash.feature.map.MapPalettes
+import com.irvingguerra.litedash.feature.map.MapProvider
 import com.irvingguerra.litedash.feature.map.MapPacks
 import com.irvingguerra.litedash.feature.map.MapRegion
 import com.irvingguerra.litedash.feature.map.MapStyle
@@ -110,6 +112,9 @@ import com.irvingguerra.litedash.feature.map.SearchHit
 import com.irvingguerra.litedash.feature.map.StreetsGap
 import com.irvingguerra.litedash.feature.map.TileStore
 import com.irvingguerra.litedash.feature.map.VectorTiles
+import com.irvingguerra.litedash.feature.map.VersaTilesMapSurface
+import com.irvingguerra.litedash.feature.map.VersaTilesOfflineStore
+import com.irvingguerra.litedash.feature.map.versatilesStyleUrl
 import com.irvingguerra.litedash.feature.map.rememberFreeMapCamera
 import com.irvingguerra.litedash.feature.map.rememberMapCamera
 import com.irvingguerra.litedash.feature.map.tilePx
@@ -275,7 +280,7 @@ fun MapExpanded(
     val route = routing?.route
     val unselect = {
         search.clear()
-        camera.recenter()
+        recenterMap(camera, look, d.trip.bearing ?: 0f)
     }
     // Al cerrar la ruta, el mapa regresa al lugar.
     val closeRoute = {
@@ -376,6 +381,7 @@ fun MapExpanded(
                 LiveMap(
                     d, if (route != null) look.copy(orientation = MapOrientation.NORTH) else look, Modifier.fillMaxSize(), tileId,
                     camera = camera, pin = selected?.let { it.lat to it.lon },
+                    cameraTarget = fit?.let { it.lat to it.lon },
                     overlay = selected == null,
                     onLongPress = { lat, lon -> pick(pointHit(null, lat, lon)) },
                     route = route?.points, fixedZoom = fit?.zoom, focus = clear,
@@ -476,6 +482,7 @@ private fun LiveMap(
     d: Dependencies, look: MapLook, modifier: Modifier, tileId: String? = null, ownCamera: Boolean = false, onTap: (() -> Unit)? = null,
     camera: MapCamera = sharedMapCamera(tileId?.takeUnless { ownCamera }),
     pin: Pair<Double, Double>? = null,
+    cameraTarget: Pair<Double, Double>? = null,
     overlay: Boolean = true,
     onLongPress: ((Double, Double) -> Unit)? = null,
     route: IntArray? = null,
@@ -485,7 +492,7 @@ private fun LiveMap(
     val c = LocalColors.current
     KeepTripRunning(d.trip)
     val context = LocalContext.current
-    val store = rememberTileStore(d, look, c.dark, tileId)
+    val store = if (look.provider == MapProvider.OPENMAPS) rememberTileStore(d, look, c.dark, tileId) else null
     // Tapado (por el mapa en grande o un panel) se queda como está: no pide teselas ni anima.
     val active = !LocalHomeCovered.current
     val position = d.trip.position
@@ -503,20 +510,61 @@ private fun LiveMap(
         val streetUnder = overlay && camera.driving && centered && route == null && pin == null
         // Tu auto de espaldas en vez de la flecha, si lo pediste y hay uno bajado (si no, la flecha).
         val marker = if (look.car) rememberRearMarker(d, d.cars.pkg(d.prefs.carModel)) else null
-        MapCanvas(
-            store, position.latitude, position.longitude, d.trip.bearing, kmh, look, Modifier.fillMaxSize(), camera, navigating,
-            active = active, onTap = onTap, pin = pin, onLongPress = onLongPress, route = route, fixedZoom = fixedZoom, focus = focus,
-            marker = marker, roadMarks = rememberMapCameras(d), crossStreets = rememberCrossStreets(look),
-            underArrow = if (streetUnder) camera.street?.let { { StreetPill(it) } } else null,
-        )
+        val nativeBearing = when {
+            look.tilted || look.orientation == MapOrientation.HEADING -> (d.trip.bearing ?: 0f).toDouble()
+            look.orientation == MapOrientation.NORTH_UP -> 0.0
+            camera.driving -> (d.trip.bearing ?: 0f).toDouble()
+            else -> 0.0
+        }
+        val nativeZoom = fixedZoom?.toDouble() ?: look.zoom.level?.toDouble() ?: camera.nativeZoomLevel ?: when {
+            kmh != null && kmh >= 80f -> 14.0
+            kmh != null && kmh >= 40f -> 15.0
+            navigating -> 16.0
+            else -> 16.0
+        }
+        if (look.provider == MapProvider.VERSATILES) {
+            VersaTilesMapSurface(
+                latitude = position.latitude,
+                longitude = position.longitude,
+                cameraLatitude = cameraTarget?.first ?: pin?.first ?: position.latitude,
+                cameraLongitude = cameraTarget?.second ?: pin?.second ?: position.longitude,
+                destination = pin,
+                zoom = (fixedZoom ?: look.zoom.level ?: 16).toDouble(),
+                bearing = camera.turn.toDouble(),
+                tilt = if (look.tilted) look.tiltDegrees.toDouble() else 0.0,
+                modifier = Modifier.fillMaxSize(),
+                styleUri = look.versatilesStyleUrl(c.dark),
+                routePoints = route,
+                showPosition = true,
+                followPosition = camera.centered,
+                vehicleBitmap = marker?.asAndroidBitmap(),
+                vehicleBearing = (d.trip.bearing ?: 0f).toDouble(),
+                speedKmh = kmh,
+                steadyHeading = true,
+                interactive = true,
+                onCameraChanged = { latitude, longitude, zoom, bearing, tilt ->
+                    camera.syncNativeCamera(
+                        latitude, longitude, position.latitude, position.longitude, zoom, bearing, tilt,
+                    )
+                },
+            )
+        } else {
+            MapCanvas(
+                store!!, position.latitude, position.longitude, d.trip.bearing, kmh, look, Modifier.fillMaxSize(), camera, navigating,
+                active = active, onTap = onTap, pin = pin, onLongPress = onLongPress, route = route, fixedZoom = fixedZoom, focus = focus,
+                marker = marker, roadMarks = rememberMapCameras(d), crossStreets = rememberCrossStreets(look),
+                underArrow = if (streetUnder) camera.street?.let { { StreetPill(it) } } else null,
+            )
+        }
         // Con la tarjeta de un lugar abajo a la izquierda, lo de aquí estorba (al cerrarla vuelve a ti).
         if (!overlay) return@BoxWithConstraints
         // Abajo a la izquierda (a la derecha van los créditos): centrar si lo moviste, la calle y si es en línea o bajado.
-        val offline = MapPacks.get(context).covers(position.latitude, position.longitude) || OfflineMaps.get(context).covers(position.latitude, position.longitude)
+        val offline = look.provider == MapProvider.OPENMAPS &&
+            (MapPacks.get(context).covers(position.latitude, position.longitude) || OfflineMaps.get(context).covers(position.latitude, position.longitude))
         // Angosto, los créditos ocupan dos renglones a lo ancho: lo de la izquierda va arriba de ellos y sin el estado.
         val narrow = maxWidth < NARROW_MAP
         val tall = maxHeight >= STATUS_HEIGHT
-        val showStatus = tall && !narrow
+        val showStatus = tall && !narrow && look.provider == MapProvider.OPENMAPS
         val bigSign = maxHeight >= BIG_SIGN_HEIGHT
         Column(
             Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, bottom = if (narrow) 44.dp else 8.dp).widthIn(max = if (narrow) maxWidth else maxWidth * 0.55f),
@@ -526,13 +574,13 @@ private fun LiveMap(
             // El límite de la calle, arriba de lo demás (si cabe).
             if (tall) SpeedLimitSign(d, if (bigSign) LIMIT_SIGN else LIMIT_SIGN_SMALL)
             if (!centered || (look.tilted && !camera.following)) {
-                IconButton(Icons.recenter, camera::recenter, size = 44.dp, background = c.surface.copy(alpha = 0.9f), color = c.accent)
+                IconButton(Icons.recenter, { recenterMap(camera, look, d.trip.bearing ?: 0f) }, size = 44.dp, background = c.surface.copy(alpha = 0.9f), color = c.accent)
             }
             if (!streetUnder) camera.street?.let { MapPill(Icons.location, it, c.text) }
             // En línea con la fecha de la pantalla atrás no baja nada (HTTPS falla): se dice eso, aunque el mapa sea chico.
-            val clockWrong = !offline && Https.clockLooksWrong()
-            // Un mapa bajado que se ve sin sus calles (se usan las de las zonas o de internet): se dice y, si se puede, se bajan.
-            val gap = MapPacks.get(context).streetsGapAt(position.latitude, position.longitude)
+            val clockWrong = look.provider == MapProvider.OPENMAPS && !offline && Https.clockLooksWrong()
+            // OpenMaps street-pack gaps belong only to its own tile pipeline.
+            val gap = if (look.provider == MapProvider.OPENMAPS) MapPacks.get(context).streetsGapAt(position.latitude, position.longitude) else null
             if (clockWrong) MapPill(Icons.warning, stringResource(R.string.clock_wrong), c.warning, maxLines = 3)
             else if (gap != null && tall) StreetsGapNote(MapPacks.get(context), gap.first, gap.second, pill = true)
             else if (showStatus) {
@@ -575,7 +623,7 @@ internal fun MapBackdrop(d: Dependencies, focus: Rect?, covered: Boolean, guide:
             }
         }
     }
-    val store = rememberTileStore(d, look, c.dark, BACKDROP_KEY)
+    val store = if (look.provider == MapProvider.OPENMAPS) rememberTileStore(d, look, c.dark, BACKDROP_KEY) else null
     val camera = sharedMapCamera(BACKDROP_KEY)
     val position = d.trip.position ?: return
     val kmh = d.bus.watch(Signal.SPEED)
@@ -591,16 +639,44 @@ internal fun MapBackdrop(d: Dependencies, focus: Rect?, covered: Boolean, guide:
             val bottom = (hole.bottom - cardsH / height).coerceAtLeast(hole.top + hole.height * 0.5f)
             Rect(hole.left, hole.top, hole.right, bottom)
         } else focus
-        MapCanvas(
-            store, if (onRoute) s.lat else position.latitude, if (onRoute) s.lon else position.longitude,
-            if (guiding) youBearing(d, session, s) else d.trip.bearing, kmh, look, Modifier.fillMaxSize(), camera, navigating,
-            active = !LocalHomeCovered.current && !covered, focus = view, interactive = false,
-            navigation = guiding, steadyHeading = !onRoute, turnAhead = onRoute && turnAhead(session.route, s),
-            route = session?.route?.points, routeDone = s?.let { it.point + it.fraction } ?: 0f, marker = marker,
-            roadMarks = rememberMapCameras(d), crossStreets = rememberCrossStreets(look),
-            // De viaje y sin guía, la calle donde vas bajo tu flecha (guiando, la guía ya dice la calle).
-            underArrow = if (session == null && camera.driving) camera.street?.let { { StreetPill(it) } } else null,
-        )
+        val mapLatitude = if (onRoute) s.lat else position.latitude
+        val mapLongitude = if (onRoute) s.lon else position.longitude
+        val nativeZoom = camera.nativeZoomLevel ?: look.zoom.level?.toDouble() ?: 16.0
+        val nativeBearing = when {
+            guiding -> (youBearing(d, session, s) ?: (d.trip.bearing ?: 0f)).toDouble()
+            look.tilted || look.orientation == MapOrientation.HEADING -> (d.trip.bearing ?: 0f).toDouble()
+            look.orientation == MapOrientation.NORTH_UP -> 0.0
+            else -> 0.0
+        }
+        if (look.provider == MapProvider.VERSATILES) {
+            VersaTilesMapSurface(
+                latitude = mapLatitude,
+                longitude = mapLongitude,
+                zoom = nativeZoom,
+                bearing = camera.nativeZoomLevel?.let { camera.turn.toDouble() } ?: nativeBearing,
+                tilt = camera.nativeTiltDegrees ?: if (look.tilted || guiding) look.tiltDegrees.toDouble() else 0.0,
+                modifier = Modifier.fillMaxSize(),
+                styleUri = look.versatilesStyleUrl(c.dark),
+                routePoints = session?.route?.points,
+                showPosition = true,
+                followPosition = camera.centered,
+                vehicleBitmap = marker?.asAndroidBitmap(),
+                vehicleBearing = (d.trip.bearing ?: 0f).toDouble(),
+                speedKmh = kmh,
+                steadyHeading = !onRoute,
+                interactive = false,
+            )
+        } else {
+            MapCanvas(
+                store!!, mapLatitude, mapLongitude,
+                if (guiding) youBearing(d, session, s) else d.trip.bearing, kmh, look, Modifier.fillMaxSize(), camera, navigating,
+                active = !LocalHomeCovered.current && !covered, focus = view, interactive = false,
+                navigation = guiding, steadyHeading = !onRoute, turnAhead = onRoute && turnAhead(session.route, s),
+                route = session?.route?.points, routeDone = s?.let { it.point + it.fraction } ?: 0f, marker = marker,
+                roadMarks = rememberMapCameras(d), crossStreets = rememberCrossStreets(look),
+                underArrow = if (session == null && camera.driving) camera.street?.let { { StreetPill(it) } } else null,
+            )
+        }
         if (!guiding && focus != null) Box(Modifier.offset(maxWidth * hole.left, maxHeight * hole.top).size(maxWidth * hole.width, maxHeight * hole.height)) {
             NextTurn(d, Modifier.align(Alignment.TopStart).padding(12.dp).widthIn(max = 420.dp))
             SpeedLimitSign(d, LIMIT_SIGN_SMALL, Modifier.align(Alignment.BottomStart).padding(12.dp))
@@ -852,10 +928,16 @@ fun CustomizeMapPanel(d: Dependencies, tileId: String, close: () -> Unit, openLo
  */
 @Composable
 internal fun MapLookSettings(d: Dependencies) {
-    val look = rememberMapLook(d)
+    // Keep the selected provider in Compose state as well as preferences so the live preview
+    // switches renderer immediately when the segmented control changes.
+    var look by remember(d) { mutableStateOf(MapLook.parse(d.prefs.mapLook.orEmpty())) }
+    val updateLook: (MapLook) -> Unit = { next ->
+        look = next
+        applyMapLook(d, next)
+    }
     val (granted, _) = rememberGpsPermission(d)
     val options = @Composable { m: Modifier ->
-        Column(m, verticalArrangement = Arrangement.spacedBy(14.dp)) { MapLookOptions(look, d.prefs.guideCarView) { applyMapLook(d, it) } }
+        Column(m, verticalArrangement = Arrangement.spacedBy(14.dp)) { MapLookOptions(look, d.prefs.guideCarView, updateLook) }
     }
     if (!granted) return options(Modifier.fillMaxWidth())
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -919,6 +1001,21 @@ private fun MapCompass(d: Dependencies, look: MapLook, camera: MapCamera, modifi
 /** Alto del widget Mapa desde el que cabe la brújula debajo de la lupa. */
 private val COMPASS_HEIGHT = 150.dp
 
+/** Recentrado nativo inmediato para VersaTiles; OpenMaps conserva su animación de cámara actual. */
+private fun recenterMap(camera: MapCamera, look: MapLook, tripBearing: Float) {
+    if (look.provider == MapProvider.VERSATILES) {
+        val bearing = when {
+            look.tilted || look.orientation == MapOrientation.HEADING -> tripBearing
+            look.orientation == MapOrientation.NORTH_UP -> 0f
+            camera.driving -> tripBearing
+            else -> 0f
+        }
+        camera.recenterImmediately(bearing)
+    } else {
+        camera.recenter()
+    }
+}
+
 /** Guarda el aspecto del mapa: todos los mapas de LiteDash lo leen de aquí ([rememberMapLook]). */
 private fun applyMapLook(d: Dependencies, look: MapLook) {
     d.prefs.mapLook = look.encode().ifEmpty { null }
@@ -937,6 +1034,16 @@ internal fun offersCarSize(look: MapLook, guideCarView: Boolean) = look.car || g
 @Composable
 private fun MapLookOptions(look: MapLook, guideCarView: Boolean, set: (MapLook) -> Unit) {
     val c = LocalColors.current
+    Label(stringResource(R.string.map_provider), Typography.label, c.textMuted)
+    Segmented(
+        listOf(
+            MapProvider.OPENMAPS to stringResource(R.string.map_provider_openmaps),
+            MapProvider.VERSATILES to stringResource(R.string.map_provider_versatiles),
+        ),
+        look.provider,
+        { set(look.copy(provider = it)) },
+    )
+    Label(stringResource(R.string.map_provider_help), Typography.small, c.textMuted)
     Label(stringResource(R.string.map_view), Typography.label, c.textMuted)
     Segmented(
         listOf(false to stringResource(R.string.map_view_flat), true to stringResource(R.string.map_view_3d)),
@@ -945,12 +1052,13 @@ private fun MapLookOptions(look: MapLook, guideCarView: Boolean, set: (MapLook) 
     // En 3D siempre va hacia donde vas y con el zoom de la velocidad: orientación y zoom son solo del mapa plano.
     if (look.tilted) {
         Label(stringResource(R.string.map_view_help), Typography.small, c.textMuted)
+        val maxTilt = if (look.provider == MapProvider.VERSATILES) 60 else 80
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button("−", { set(look.copy(tiltDegrees = (look.tiltDegrees - 1).coerceAtLeast(45))) }, enabled = look.tiltDegrees > 45)
-            Label("Inclinación personalizada: ${look.tiltDegrees}°", Typography.label, c.text)
-            Button("+", { set(look.copy(tiltDegrees = (look.tiltDegrees + 1).coerceAtMost(80))) }, enabled = look.tiltDegrees < 80)
+            Label("Inclinación personalizada: ${look.tiltDegrees.coerceAtMost(maxTilt)}°", Typography.label, c.text)
+            Button("+", { set(look.copy(tiltDegrees = (look.tiltDegrees + 1).coerceAtMost(maxTilt))) }, enabled = look.tiltDegrees < maxTilt)
         }
-        Label("45° · Suave     |     60° · Normal     |     80° · Maksimal", Typography.small, c.textMuted)
+        Label(if (look.provider == MapProvider.VERSATILES) "45° · Suave     |     60° · Máximo (MapLibre)" else "45° · Suave     |     60° · Normal     |     80° · Maksimal", Typography.small, c.textMuted)
     } else {
         Label(stringResource(R.string.map_orientation), Typography.label, c.textMuted)
         Segmented(
@@ -1033,6 +1141,11 @@ private fun Color.rgb() = toArgb() and 0xFFFFFF
  */
 @Composable
 private fun OfflineSection(d: Dependencies) {
+    val look = rememberMapLook(d)
+    if (look.provider == MapProvider.VERSATILES) {
+        VersaTilesOfflineSection(d)
+        return
+    }
     val c = LocalColors.current
     Label(stringResource(R.string.map_offline), Typography.label, c.textMuted)
     val context = LocalContext.current
@@ -1123,6 +1236,126 @@ private fun OfflineSection(d: Dependencies) {
         Label(stringResource(R.string.map_offline_waiting), Typography.small, c.textMuted)
     } else {
         OfflinePicker(offline, position.latitude, position.longitude, km, selected) { selectedId = null }
+    }
+}
+
+/**
+ * Offline manager dedicated to VersaTiles. It never reads or mutates OpenMaps packs/regions.
+ * The first version downloads a bounded region around the current GPS position and exposes
+ * pause/resume/delete for regions in MapLibre's persistent offline database.
+ */
+@Composable
+private fun VersaTilesOfflineSection(d: Dependencies) {
+    val look = rememberMapLook(d)
+    val c = LocalColors.current
+    val context = LocalContext.current
+    val store = remember(context) { VersaTilesOfflineStore(context) }
+    val position = d.trip.position
+    var regions by remember { mutableStateOf<List<VersaTilesOfflineStore.RegionInfo>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var downloading by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf<VersaTilesOfflineStore.Progress?>(null) }
+    var activeRegionId by remember { mutableStateOf<Long?>(null) }
+    var radiusKm by rememberSaveable { mutableIntStateOf(10) }
+
+    fun refresh() {
+        loading = true
+        store.listRegions(
+            onResult = { regions = it; loading = false },
+            onFailure = { error = it; loading = false },
+        )
+    }
+    LaunchedEffect(store) { refresh() }
+
+    Label("VersaTiles · peta offline", Typography.label, c.textMuted)
+    Label("Data offline VersaTiles disimpan terpisah dari unduhan OpenMaps.", Typography.small, c.textMuted)
+    if (position == null) {
+        Label("Menunggu posisi GPS untuk menentukan wilayah unduhan.", Typography.small, c.textMuted)
+    } else {
+        Label("Radius unduhan", Typography.label, c.textMuted)
+        Segmented(
+            listOf(5 to "5 km", 10 to "10 km", 20 to "20 km", 40 to "40 km"),
+            radiusKm,
+            { radiusKm = it },
+        )
+        Button(
+            if (downloading) "Mengunduh wilayah…" else "Unduh sekitar lokasi GPS",
+            {
+                val lat = position.latitude
+                val lon = position.longitude
+                val latDelta = radiusKm / 111.0
+                val lonScale = kotlin.math.cos(Math.toRadians(lat)).coerceAtLeast(0.15)
+                val lonDelta = radiusKm / (111.0 * lonScale)
+                downloading = true
+                error = null
+                progress = null
+                activeRegionId = null
+                store.createRegion(
+                    name = "VersaTiles ${radiusKm} km · ${"%.4f".format(Locale.US, lat)}, ${"%.4f".format(Locale.US, lon)}",
+                    north = (lat + latDelta).coerceAtMost(85.0),
+                    east = (lon + lonDelta).coerceAtMost(180.0),
+                    south = (lat - latDelta).coerceAtLeast(-85.0),
+                    west = (lon - lonDelta).coerceAtLeast(-180.0),
+                    minZoom = 5.0,
+                    maxZoom = 16.0,
+                    styleUri = look.versatilesStyleUrl(c.dark),
+                    onCreated = { activeRegionId = it; refresh() },
+                    onProgress = { progress = it; if (it.isComplete) { downloading = false; activeRegionId = null; refresh() } },
+                    onFailure = { error = it; downloading = false },
+                )
+            },
+            primary = true,
+            enabled = !downloading && position != null,
+        )
+    }
+    if (downloading) {
+        val p = progress
+        if (p != null && p.requiredResources > 0) {
+            val fraction = p.fraction
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(c.surfaceHigh)) {
+                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(c.accent))
+            }
+            Label("Unduhan: ${p.completedResources}/${p.requiredResources} · ${Formatter.formatShortFileSize(context, p.completedBytes)}", Typography.small, c.textMuted)
+        } else {
+            Label("Menyiapkan unduhan VersaTiles…", Typography.small, c.textMuted)
+        }
+        Button(
+            "Batalkan unduhan",
+            {
+                activeRegionId?.let { store.pause(it) { error = it } }
+                downloading = false
+                activeRegionId = null
+                refresh()
+            },
+            enabled = activeRegionId != null,
+        )
+    }
+    error?.let { Label(it, Typography.small, c.warning) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Label("Wilayah tersimpan (${regions.size})", Typography.label, c.text)
+        Button("Muat ulang", { refresh() }, enabled = !loading)
+    }
+    if (loading) Label("Memuat daftar wilayah…", Typography.small, c.textMuted)
+    if (!loading && regions.isEmpty()) Label("Belum ada wilayah VersaTiles yang diunduh.", Typography.small, c.textMuted)
+    regions.forEach { region ->
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.inner)).background(c.surfaceHigh).padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Label(region.name, Typography.body, c.text)
+            val status = if (region.isComplete) "Selesai" else "${region.completedResources}/${region.requiredResources} resource"
+            Label("$status · ${Formatter.formatShortFileSize(context, region.completedBytes)} · ${if (region.isActive) "Aktif" else "Dijeda"}", Typography.small, c.textMuted)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(if (region.isActive) "Jeda" else "Lanjutkan", {
+                    if (region.isActive) store.pause(region.id) { error = it } else store.resume(region.id) { error = it }
+                    refresh()
+                })
+                Button("Hapus", {
+                    store.delete(region.id, onDeleted = { refresh() }, onFailure = { error = it })
+                })
+            }
+        }
     }
 }
 

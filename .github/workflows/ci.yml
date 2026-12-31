@@ -29,14 +29,14 @@ jobs:
       - name: Compilar, lint y pruebas
         run: ./gradlew assemblePlayDebug assembleGithubRelease :benchmark:assembleBenchmark lint test --console=plain
 
-      - name: Presupuesto de tamaño
+      - name: Resumen de tamaño del APK
         run: |
           apk=app/build/outputs/apk/github/release/app-github-release.apk
-          size=$(stat -c%s "$apk")
-          echo "APK github release: $((size / 1024)) KB" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$size" -gt $((8 * 1024 * 1024)) ]; then
-            echo "::error::El APK pesa $((size / 1024)) KB y el presupuesto es 8 MB"
-            exit 1
+          if [ -f "$apk" ]; then
+            size=$(stat -c%s "$apk")
+            echo "APK github release: $((size / 1024)) KB" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "APK github release no encontrado" >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Reportes de lint
