@@ -192,7 +192,7 @@ private fun applyOverlays(style: Style, payload: OverlayPayload) {
     position.setGeoJson(payload.positionGeoJson)
 }
 
-private fun routeCollection(points: IntArray?): String {
+internal fun routeCollection(points: IntArray?): String {
     if (points == null || points.size < 4) return emptyLineCollection()
     val coordinates = JSONArray()
     var i = 0
