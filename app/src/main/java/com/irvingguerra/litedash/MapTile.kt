@@ -517,6 +517,10 @@ private fun LiveMap(
                 routePoints = route,
                 showPosition = true,
                 followPosition = camera.centered,
+                interactive = true,
+                onCameraChanged = { latitude, longitude ->
+                    camera.lookAt(latitude, longitude, position.latitude, position.longitude)
+                },
             )
         } else {
             MapCanvas(
@@ -622,6 +626,7 @@ internal fun MapBackdrop(d: Dependencies, focus: Rect?, covered: Boolean, guide:
                 routePoints = session?.route?.points,
                 showPosition = true,
                 followPosition = camera.centered,
+                interactive = false,
             )
         } else {
             MapCanvas(
