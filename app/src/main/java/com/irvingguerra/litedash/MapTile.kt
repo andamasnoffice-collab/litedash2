@@ -113,6 +113,7 @@ import com.irvingguerra.litedash.feature.map.TileStore
 import com.irvingguerra.litedash.feature.map.VectorTiles
 import com.irvingguerra.litedash.feature.map.VersaTilesMapSurface
 import com.irvingguerra.litedash.feature.map.VersaTilesOfflineStore
+import com.irvingguerra.litedash.feature.map.versatilesStyleUrl
 import com.irvingguerra.litedash.feature.map.rememberFreeMapCamera
 import com.irvingguerra.litedash.feature.map.rememberMapCamera
 import com.irvingguerra.litedash.feature.map.tilePx
@@ -514,6 +515,7 @@ private fun LiveMap(
                 bearing = camera.turn.toDouble(),
                 tilt = if (look.tilted) look.tiltDegrees.toDouble() else 0.0,
                 modifier = Modifier.fillMaxSize(),
+                styleUri = look.versatilesStyleUrl(c.dark),
                 routePoints = route,
                 showPosition = true,
                 followPosition = camera.centered,
@@ -623,6 +625,7 @@ internal fun MapBackdrop(d: Dependencies, focus: Rect?, covered: Boolean, guide:
                 bearing = if (guiding) youBearing(d, session, s).toDouble() else camera.turn.toDouble(),
                 tilt = if (look.tilted || guiding) look.tiltDegrees.toDouble() else 0.0,
                 modifier = Modifier.fillMaxSize(),
+                styleUri = look.versatilesStyleUrl(c.dark),
                 routePoints = session?.route?.points,
                 showPosition = true,
                 followPosition = camera.centered,
@@ -1243,6 +1246,7 @@ private fun VersaTilesOfflineSection(d: Dependencies) {
                     west = (lon - lonDelta).coerceAtLeast(-180.0),
                     minZoom = 5.0,
                     maxZoom = 16.0,
+                    styleUri = look.versatilesStyleUrl(c.dark),
                     onCreated = { activeRegionId = it; refresh() },
                     onProgress = { progress = it; if (it.isComplete) { downloading = false; activeRegionId = null; refresh() } },
                     onFailure = { error = it; downloading = false },
