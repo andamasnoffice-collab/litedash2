@@ -30,7 +30,6 @@ import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.json.JSONArray
 import org.json.JSONObject
-import kotlin.math.pow
 
 private const val ROUTE_SOURCE = "litedash-route-source"
 private const val ROUTE_LAYER = "litedash-route-line"
@@ -74,7 +73,7 @@ fun VersaTilesMapSurface(
                     installOverlayLayers(style)
                     applyOverlays(style, latest)
                     map.cameraPosition = camera(latitude, longitude, zoom, bearing, tilt)
-                    cameraKey.value = cameraSignature(latitude, longitude, zoom, bearing, tilt)
+                    cameraKey.value = cameraSignature(latitude, longitude, zoom, bearing, tilt) + "|true"
                 }
             }
         }
@@ -85,11 +84,11 @@ fun VersaTilesMapSurface(
         factory = { mapView },
         update = {
             val map = mapRef.value ?: return@AndroidView
-            val key = cameraSignature(latitude, longitude, zoom, bearing, tilt)
-            // Do not fight MapLibre's native pan/zoom gestures. Recenter/follow updates are
-            // applied only while LiteDash says the camera is following the live position.
-            if (followPosition && cameraKey.value != key) {
-                map.cameraPosition = camera(latitude, longitude, zoom, bearing, tilt)
+            val key = cameraSignature(latitude, longitude, zoom, bearing, tilt) + "|$followPosition"
+            // Do not fight MapLibre's native pan/zoom gestures. Remember the follow transition
+            // so a later recenter works even when the GPS coordinates have not changed.
+            if (cameraKey.value != key) {
+                if (followPosition) map.cameraPosition = camera(latitude, longitude, zoom, bearing, tilt)
                 cameraKey.value = key
             }
             if (appliedStyle.value != styleUri) {
