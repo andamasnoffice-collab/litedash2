@@ -124,18 +124,18 @@ fun VersaTilesMapSurface(
         factory = { mapView },
         update = {
             val map = mapRef.value ?: return@AndroidView
-            val key = cameraSignature(latitude, longitude, zoom, bearing, tilt) + "|$followPosition"
+            val key = cameraSignature(cameraLatitude, cameraLongitude, zoom, bearing, tilt) + "|$followPosition"
             // Do not fight MapLibre's native pan/zoom gestures. Remember the follow transition
             // so a later recenter works even when the GPS coordinates have not changed.
             if (cameraKey.value != key) {
-                if (followPosition) map.cameraPosition = camera(latitude, longitude, zoom, bearing, tilt)
+                if (followPosition) map.cameraPosition = camera(cameraLatitude, cameraLongitude, zoom, bearing, tilt)
                 cameraKey.value = key
             }
             if (appliedStyle.value != styleUri) {
                 appliedStyle.value = styleUri
                 styleReady.value = false
                 map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
-                    installOverlayLayers(style)
+                    installOverlayLayers(style, latestOverlay.value.vehicleBitmap)
                     applyOverlays(style, latestOverlay.value)
                     styleReady.value = true
                 }
