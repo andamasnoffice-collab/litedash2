@@ -573,7 +573,7 @@ private fun LiveMap(
             // En 3D, también si lo pellizcaste (se soltó de ti) aunque el centro no se haya movido.
             // El límite de la calle, arriba de lo demás (si cabe).
             if (tall) SpeedLimitSign(d, if (bigSign) LIMIT_SIGN else LIMIT_SIGN_SMALL)
-            if (!centered || (look.tilted && !camera.following)) {
+            if (!centered || (look.tilted && !camera.following) || (look.provider == MapProvider.VERSATILES && !camera.following)) {
                 IconButton(Icons.recenter, { recenterMap(camera, look, d.trip.bearing ?: 0f) }, size = 44.dp, background = c.surface.copy(alpha = 0.9f), color = c.accent)
             }
             if (!streetUnder) camera.street?.let { MapPill(Icons.location, it, c.text) }
