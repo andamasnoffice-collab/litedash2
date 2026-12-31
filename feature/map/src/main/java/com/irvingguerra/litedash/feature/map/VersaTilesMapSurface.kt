@@ -2,6 +2,11 @@ package com.irvingguerra.litedash.feature.map
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.BlurMaskFilter
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -9,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -40,6 +46,8 @@ import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.iconImage
 import org.maplibre.android.style.layers.PropertyFactory.iconRotate
+import org.maplibre.android.style.layers.PropertyFactory.iconPitchAlignment
+import org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment
 import org.maplibre.android.style.layers.PropertyFactory.iconSize
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
 import org.maplibre.android.style.layers.PropertyFactory.lineWidth
@@ -48,7 +56,8 @@ import org.maplibre.android.style.sources.GeoJsonSource
 private const val ROUTE_SOURCE = "litedash-route-source"
 private const val ROUTE_LAYER = "litedash-route-line"
 private const val POSITION_SOURCE = "litedash-position-source"
-private const val POSITION_LAYER = "litedash-position-dot"
+private const val POSITION_LAYER = "litedash-position-arrow"
+private const val POSITION_IMAGE = "litedash-gps-arrow"
 private const val VEHICLE_SOURCE = "litedash-vehicle-source"
 private const val VEHICLE_LAYER = "litedash-vehicle-icon"
 private const val VEHICLE_IMAGE = "litedash-vehicle-image"
@@ -79,9 +88,17 @@ fun VersaTilesMapSurface(
     interactive: Boolean = true,
     vehicleBitmap: Bitmap? = null,
     vehicleBearing: Double = bearing,
+    speedKmh: Float? = null,
+    steadyHeading: Boolean = true,
     onCameraChanged: ((Double, Double, Double, Double, Double) -> Unit)? = null,
 ) {
     val latestCameraCallback = rememberUpdatedState(onCameraChanged)
+    val smoothed = rememberSmoothedGpsPosition(latitude, longitude, bearing.toFloat(), speedKmh, steadyHeading = steadyHeading)
+    val shownLatitude = smoothed.latitude
+    val shownLongitude = smoothed.longitude
+    val shownBearing = smoothed.bearing?.toDouble() ?: bearing
+    val effectiveCameraLatitude = if (followPosition) shownLatitude else cameraLatitude
+    val effectiveCameraLongitude = if (followPosition) shownLongitude else cameraLongitude
     val context = LocalContext.current
     val lifecycleOwner = context.findLifecycleOwner()
     val mapRef = remember { mutableStateOf<MapLibreMap?>(null) }
@@ -92,11 +109,11 @@ fun VersaTilesMapSurface(
 
     // Serialize route geometry only when the route changes, not on each GPS update.
     val routeGeoJson = remember(routePoints) { routeCollection(routePoints) }
-    val positionGeoJson = remember(latitude, longitude, showPosition, vehicleBitmap) {
-        if (showPosition && vehicleBitmap == null) pointCollection(latitude, longitude) else emptyPointCollection()
+    val positionGeoJson = remember(shownLatitude, shownLongitude, showPosition, vehicleBitmap) {
+        if (showPosition && vehicleBitmap == null) pointCollection(shownLatitude, shownLongitude) else emptyPointCollection()
     }
-    val vehicleGeoJson = remember(latitude, longitude, vehicleBitmap, vehicleBearing) {
-        if (vehicleBitmap != null) vehiclePointCollection(latitude, longitude, vehicleBearing) else emptyPointCollection()
+    val vehicleGeoJson = remember(shownLatitude, shownLongitude, vehicleBitmap, vehicleBearing, shownBearing) {
+        if (vehicleBitmap != null) vehiclePointCollection(shownLatitude, shownLongitude, shownBearing) else emptyPointCollection()
     }
     val destinationGeoJson = remember(destination) {
         destination?.let { pointCollection(it.first, it.second) } ?: emptyPointCollection()
@@ -108,7 +125,7 @@ fun VersaTilesMapSurface(
             vehicleGeoJson = vehicleGeoJson,
             destinationGeoJson = destinationGeoJson,
             vehicleBitmap = vehicleBitmap,
-            vehicleBearing = vehicleBearing,
+            vehicleBearing = shownBearing,
         ),
     )
 
@@ -145,12 +162,14 @@ fun VersaTilesMapSurface(
                     userGestureActive.value = false
                 }
                 map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
+                    style.addImage(POSITION_IMAGE, createGpsArrowBitmap())
+                    style.addImage(POSITION_IMAGE, createGpsArrowBitmap())
                     installOverlayLayers(style, latestOverlay.value.vehicleBitmap)
                     installVersaTiles3dBuildings(style)
                     applyOverlays(style, latestOverlay.value)
                     styleReady.value = true
-                    map.cameraPosition = camera(cameraLatitude, cameraLongitude, zoom, bearing, tilt)
-                    cameraKey.value = cameraSignature(cameraLatitude, cameraLongitude, zoom, bearing, tilt) + "|true"
+                    map.cameraPosition = camera(effectiveCameraLatitude, effectiveCameraLongitude, zoom, bearing, tilt)
+                    cameraKey.value = cameraSignature(effectiveCameraLatitude, effectiveCameraLongitude, zoom, bearing, tilt) + "|true"
                 }
             }
         }
@@ -236,6 +255,38 @@ private data class OverlayPayload(
     val vehicleBearing: Double,
 )
 
+private fun createGpsArrowBitmap(): Bitmap {
+    val size = 96
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val arrow = Path().apply {
+        moveTo(size * 0.5f, size * 0.08f)
+        lineTo(size * 0.88f, size * 0.88f)
+        lineTo(size * 0.5f, size * 0.68f)
+        lineTo(size * 0.12f, size * 0.88f)
+        close()
+    }
+    val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.rgb(28, 133, 255)
+        maskFilter = BlurMaskFilter(15f, BlurMaskFilter.Blur.NORMAL)
+        style = Paint.Style.FILL
+    }
+    canvas.drawPath(arrow, glow)
+    val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 7f
+        strokeJoin = Paint.Join.ROUND
+    }
+    canvas.drawPath(arrow, outline)
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.rgb(35, 139, 255)
+        style = Paint.Style.FILL
+    }
+    canvas.drawPath(arrow, fill)
+    return bitmap
+}
+
 private fun installOverlayLayers(style: Style, vehicleBitmap: Bitmap?) {
     ensureOverlayLayers(style, vehicleBitmap)
 }
@@ -264,11 +315,14 @@ private fun ensureOverlayLayers(style: Style, vehicleBitmap: Bitmap? = null) {
     }
     if (style.getLayer(POSITION_LAYER) == null) {
         style.addLayer(
-            CircleLayer(POSITION_LAYER, POSITION_SOURCE).withProperties(
-                circleRadius(7.0f),
-                circleColor("#FFFFFF"),
-                circleStrokeColor("#1769D2"),
-                circleStrokeWidth(3.0f),
+            SymbolLayer(POSITION_LAYER, POSITION_SOURCE).withProperties(
+                iconImage(POSITION_IMAGE),
+                iconSize(1.0f),
+                iconRotate(0.0f),
+                iconAllowOverlap(true),
+                iconIgnorePlacement(true),
+                iconPitchAlignment("map"),
+                iconRotationAlignment("map"),
             ),
         )
     }
