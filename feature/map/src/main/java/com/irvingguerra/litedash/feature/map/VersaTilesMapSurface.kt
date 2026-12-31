@@ -138,6 +138,7 @@ fun VersaTilesMapSurface(
     val mapView = remember(context) {
         MapLibre.getInstance(context.applicationContext)
         MapView(context).apply {
+            val nativeMapView = this
             onCreate(Bundle())
             getMapAsync { map ->
                 mapRef.value = map
@@ -159,10 +160,10 @@ fun VersaTilesMapSurface(
                 map.setMaxPitchPreference(60.0)
                 // Shift the visible camera center downward so the GPS marker sits below screen center.
                 val applyGpsCameraPadding = {
-                    val height = mapView.height
+                    val height = nativeMapView.height
                     if (height > 0) map.setPadding(0, (height * GPS_CAMERA_TOP_PADDING_RATIO).toInt(), 0, 0)
                 }
-                mapView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyGpsCameraPadding() }
+                nativeMapView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyGpsCameraPadding() }
                 map.addOnCameraIdleListener {
                     if (interactive && userGestureActive.value) {
                         val position = map.cameraPosition
