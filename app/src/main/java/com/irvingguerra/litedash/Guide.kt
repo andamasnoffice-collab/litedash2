@@ -89,7 +89,6 @@ import com.irvingguerra.litedash.feature.map.MapCamera
 import com.irvingguerra.litedash.feature.map.MapCanvas
 import com.irvingguerra.litedash.feature.map.VersaTilesMapSurface
 import com.irvingguerra.litedash.feature.map.navZoomFor
-import com.irvingguerra.litedash.feature.map.turnAhead
 import com.irvingguerra.litedash.feature.map.MapLook
 import com.irvingguerra.litedash.feature.map.MapOrientation
 import com.irvingguerra.litedash.feature.map.MapProvider
