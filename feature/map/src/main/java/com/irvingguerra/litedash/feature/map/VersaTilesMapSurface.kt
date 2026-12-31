@@ -123,14 +123,15 @@ fun VersaTilesMapSurface(
                 map.addOnCameraIdleListener {
                     if (interactive && userGestureActive.value) {
                         val position = map.cameraPosition
-                        val target = position.target
-                        latestCameraCallback.value?.invoke(
-                            target.latitude,
-                            target.longitude,
-                            position.zoom,
-                            position.bearing,
-                            position.tilt,
-                        )
+                        position.target?.let { target ->
+                            latestCameraCallback.value?.invoke(
+                                target.latitude,
+                                target.longitude,
+                                position.zoom,
+                                position.bearing,
+                                position.tilt,
+                            )
+                        }
                     }
                     userGestureActive.value = false
                 }
