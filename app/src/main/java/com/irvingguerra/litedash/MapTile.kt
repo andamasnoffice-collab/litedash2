@@ -539,6 +539,8 @@ private fun LiveMap(
                 followPosition = camera.centered,
                 vehicleBitmap = marker?.asAndroidBitmap(),
                 vehicleBearing = (d.trip.bearing ?: 0f).toDouble(),
+                speedKmh = kmh,
+                steadyHeading = true,
                 interactive = true,
                 onCameraChanged = { latitude, longitude, zoom, bearing, tilt ->
                     camera.syncNativeCamera(
@@ -660,6 +662,8 @@ internal fun MapBackdrop(d: Dependencies, focus: Rect?, covered: Boolean, guide:
                 followPosition = camera.centered,
                 vehicleBitmap = marker?.asAndroidBitmap(),
                 vehicleBearing = (d.trip.bearing ?: 0f).toDouble(),
+                speedKmh = kmh,
+                steadyHeading = !onRoute,
                 interactive = false,
             )
         } else {
