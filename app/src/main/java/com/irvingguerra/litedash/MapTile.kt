@@ -1190,6 +1190,7 @@ private fun VersaTilesOfflineSection(d: Dependencies) {
     var error by remember { mutableStateOf<String?>(null) }
     var downloading by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf<VersaTilesOfflineStore.Progress?>(null) }
+    var activeRegionId by remember { mutableStateOf<Long?>(null) }
     var radiusKm by rememberSaveable { mutableIntStateOf(10) }
 
     fun refresh() {
@@ -1223,6 +1224,7 @@ private fun VersaTilesOfflineSection(d: Dependencies) {
                 downloading = true
                 error = null
                 progress = null
+                activeRegionId = null
                 store.createRegion(
                     name = "VersaTiles ${radiusKm} km · ${"%.4f".format(Locale.US, lat)}, ${"%.4f".format(Locale.US, lon)}",
                     north = (lat + latDelta).coerceAtMost(85.0),
@@ -1231,8 +1233,8 @@ private fun VersaTilesOfflineSection(d: Dependencies) {
                     west = (lon - lonDelta).coerceAtLeast(-180.0),
                     minZoom = 5.0,
                     maxZoom = 16.0,
-                    onCreated = { refresh() },
-                    onProgress = { progress = it; if (it.isComplete) { downloading = false; refresh() } },
+                    onCreated = { activeRegionId = it; refresh() },
+                    onProgress = { progress = it; if (it.isComplete) { downloading = false; activeRegionId = null; refresh() } },
                     onFailure = { error = it; downloading = false },
                 )
             },
@@ -1251,6 +1253,16 @@ private fun VersaTilesOfflineSection(d: Dependencies) {
         } else {
             Label("Menyiapkan unduhan VersaTiles…", Typography.small, c.textMuted)
         }
+        Button(
+            "Batalkan unduhan",
+            {
+                activeRegionId?.let { store.pause(it) { error = it } }
+                downloading = false
+                activeRegionId = null
+                refresh()
+            },
+            enabled = activeRegionId != null,
+        )
     }
     error?.let { Label(it, Typography.small, c.warning) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
