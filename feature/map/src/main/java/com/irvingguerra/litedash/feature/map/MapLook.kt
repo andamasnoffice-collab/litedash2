@@ -39,6 +39,19 @@ fun effectiveMapProvider(preferred: MapProvider, online: Boolean): MapProvider =
 /** Official VersaTiles colorful style, rendered by MapLibre Native. */
 const val VERSATILES_STYLE_URL = "https://tiles.versatiles.org/assets/styles/colorful/style.json"
 
+/** Select a native VersaTiles palette URL without changing the independent OpenMaps renderer. */
+fun MapLook.versatilesStyleUrl(themeDark: Boolean): String {
+    val paletteName = when (palette) {
+        MapPalettes.NATURAL, MapPalettes.COAST -> "natural"
+        MapPalettes.MUTED -> "muted"
+        MapPalettes.GRAYSCALE -> "gray"
+        MapPalettes.TONER -> "toner"
+        else -> "colorful"
+    }
+    val themeName = if (dark(themeDark)) "$paletteName-dark" else paletteName
+    return "https://tiles.versatiles.org/assets/styles/$themeName/style.json"
+}
+
 /**
  * Cómo se ve el widget Mapa; se guarda en su `Tile.data` como "orientation=heading;zoom=mid…".
  * Lo de fábrica (orientación y zoom automáticos, como el tema) no se escribe. El «detail» de
