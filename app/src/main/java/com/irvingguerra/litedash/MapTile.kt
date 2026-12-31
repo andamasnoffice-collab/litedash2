@@ -516,11 +516,11 @@ private fun LiveMap(
             camera.driving -> d.trip.bearing.toDouble()
             else -> 0.0
         }
-        val nativeZoom = fixedZoom ?: look.zoom.level ?: when {
-            kmh != null && kmh >= 80f -> 14
-            kmh != null && kmh >= 40f -> 15
-            navigating -> 16
-            else -> 16
+        val nativeZoom = fixedZoom?.toDouble() ?: look.zoom.level?.toDouble() ?: camera.nativeZoomLevel ?: when {
+            kmh != null && kmh >= 80f -> 14.0
+            kmh != null && kmh >= 40f -> 15.0
+            navigating -> 16.0
+            else -> 16.0
         }
         if (look.provider == MapProvider.VERSATILES) {
             VersaTilesMapSurface(
@@ -540,8 +540,10 @@ private fun LiveMap(
                 vehicleBitmap = marker?.asAndroidBitmap(),
                 vehicleBearing = d.trip.bearing.toDouble(),
                 interactive = true,
-                onCameraChanged = { latitude, longitude ->
-                    camera.lookAt(latitude, longitude, position.latitude, position.longitude)
+                onCameraChanged = { latitude, longitude, zoom, bearing, tilt ->
+                    camera.syncNativeCamera(
+                        latitude, longitude, position.latitude, position.longitude, zoom, bearing, tilt,
+                    )
                 },
             )
         } else {
@@ -641,9 +643,9 @@ internal fun MapBackdrop(d: Dependencies, focus: Rect?, covered: Boolean, guide:
             VersaTilesMapSurface(
                 latitude = mapLatitude,
                 longitude = mapLongitude,
-                zoom = nativeZoom.toDouble(),
-                bearing = nativeBearing,
-                tilt = if (look.tilted || guiding) look.tiltDegrees.toDouble() else 0.0,
+                zoom = nativeZoom,
+                bearing = camera.nativeZoomLevel?.let { camera.turn.toDouble() } ?: nativeBearing,
+                tilt = camera.nativeTiltDegrees ?: if (look.tilted || guiding) look.tiltDegrees.toDouble() else 0.0,
                 modifier = Modifier.fillMaxSize(),
                 styleUri = look.versatilesStyleUrl(c.dark),
                 routePoints = session?.route?.points,
