@@ -73,7 +73,7 @@ fun VersaTilesMapSurface(
     interactive: Boolean = true,
     vehicleBitmap: Bitmap? = null,
     vehicleBearing: Double = bearing,
-    onCameraChanged: ((Double, Double) -> Unit)? = null,
+    onCameraChanged: ((Double, Double, Double, Double, Double) -> Unit)? = null,
 ) {
     val latestCameraCallback = rememberUpdatedState(onCameraChanged)
     val context = LocalContext.current
@@ -81,6 +81,7 @@ fun VersaTilesMapSurface(
     val mapRef = remember { mutableStateOf<MapLibreMap?>(null) }
     val appliedStyle = remember { mutableStateOf(styleUri) }
     val styleReady = remember { mutableStateOf(false) }
+    val userGestureActive = remember { mutableStateOf(false) }
     val cameraKey = remember { mutableStateOf<String?>(null) }
 
     // Serialize route geometry only when the route changes, not on each GPS update.
@@ -115,11 +116,23 @@ fun VersaTilesMapSurface(
                 map.uiSettings.isZoomGesturesEnabled = interactive
                 map.uiSettings.isRotateGesturesEnabled = interactive
                 map.uiSettings.isTiltGesturesEnabled = interactive
+                map.addOnCameraMoveStartedListener { reason ->
+                    userGestureActive.value =
+                        reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE
+                }
                 map.addOnCameraIdleListener {
-                    if (interactive) {
-                        val target = map.cameraPosition.target
-                        latestCameraCallback.value?.invoke(target.latitude, target.longitude)
+                    if (interactive && userGestureActive.value) {
+                        val position = map.cameraPosition
+                        val target = position.target
+                        latestCameraCallback.value?.invoke(
+                            target.latitude,
+                            target.longitude,
+                            position.zoom,
+                            position.bearing,
+                            position.tilt,
+                        )
                     }
+                    userGestureActive.value = false
                 }
                 map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
                     installOverlayLayers(style, latestOverlay.value.vehicleBitmap)
