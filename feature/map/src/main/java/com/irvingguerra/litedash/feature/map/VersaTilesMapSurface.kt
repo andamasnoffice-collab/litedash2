@@ -118,17 +118,22 @@ fun VersaTilesMapSurface(
                 styleReady.value = false
                 map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
                     installOverlayLayers(style)
-                    applyOverlays(style, latest)
+                    applyOverlays(style, latestOverlay.value)
+                    styleReady.value = true
                 }
             }
         },
     )
 
-    LaunchedEffect(routeGeoJson, styleUri) {
-        mapRef.value?.style?.getSourceAs<GeoJsonSource>(ROUTE_SOURCE)?.setGeoJson(routeGeoJson)
+    LaunchedEffect(routeGeoJson, styleUri, styleReady.value) {
+        if (styleReady.value) {
+            mapRef.value?.style?.getSourceAs<GeoJsonSource>(ROUTE_SOURCE)?.setGeoJson(routeGeoJson)
+        }
     }
-    LaunchedEffect(positionGeoJson, styleUri) {
-        mapRef.value?.style?.getSourceAs<GeoJsonSource>(POSITION_SOURCE)?.setGeoJson(positionGeoJson)
+    LaunchedEffect(positionGeoJson, styleUri, styleReady.value) {
+        if (styleReady.value) {
+            mapRef.value?.style?.getSourceAs<GeoJsonSource>(POSITION_SOURCE)?.setGeoJson(positionGeoJson)
+        }
     }
 
     DisposableEffect(mapView, lifecycleOwner) {
