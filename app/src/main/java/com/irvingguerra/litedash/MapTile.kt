@@ -55,6 +55,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -519,6 +520,8 @@ private fun LiveMap(
                 routePoints = route,
                 showPosition = true,
                 followPosition = camera.centered,
+                vehicleBitmap = marker?.asAndroidBitmap(),
+                vehicleBearing = d.trip.bearing.toDouble(),
                 interactive = true,
                 onCameraChanged = { latitude, longitude ->
                     camera.lookAt(latitude, longitude, position.latitude, position.longitude)
@@ -629,6 +632,8 @@ internal fun MapBackdrop(d: Dependencies, focus: Rect?, covered: Boolean, guide:
                 routePoints = session?.route?.points,
                 showPosition = true,
                 followPosition = camera.centered,
+                vehicleBitmap = marker?.asAndroidBitmap(),
+                vehicleBearing = d.trip.bearing.toDouble(),
                 interactive = false,
             )
         } else {
