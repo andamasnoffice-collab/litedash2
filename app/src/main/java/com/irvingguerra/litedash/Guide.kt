@@ -92,6 +92,7 @@ import com.irvingguerra.litedash.feature.map.navZoomFor
 import com.irvingguerra.litedash.feature.map.MapLook
 import com.irvingguerra.litedash.feature.map.MapOrientation
 import com.irvingguerra.litedash.feature.map.MapProvider
+import com.irvingguerra.litedash.feature.map.versatilesStyleUrl
 import com.irvingguerra.litedash.feature.map.MapPacks
 import com.irvingguerra.litedash.feature.map.MapZoom
 import com.irvingguerra.litedash.feature.map.PackError
