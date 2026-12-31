@@ -42,7 +42,7 @@ import org.json.JSONObject
 private const val ROUTE_SOURCE = "litedash-route-source"
 private const val ROUTE_LAYER = "litedash-route-line"
 private const val POSITION_SOURCE = "litedash-position-source"
-private const val POSITION_LAYER = "litedash-position-dot"\nprivate const val VEHICLE_SOURCE = "litedash-vehicle-source"\nprivate const val VEHICLE_LAYER = "litedash-vehicle-icon"\nprivate const val VEHICLE_IMAGE = "litedash-vehicle-image"
+private const val POSITION_LAYER = "litedash-position-dot"\nprivate const val VEHICLE_SOURCE = "litedash-vehicle-source"\nprivate const val VEHICLE_LAYER = "litedash-vehicle-icon"\nprivate const val VEHICLE_IMAGE = "litedash-vehicle-image"\nprivate const val DESTINATION_SOURCE = "litedash-destination-source"\nprivate const val DESTINATION_LAYER = "litedash-destination-pin"
 
 /**
  * Native VersaTiles surface. All map graphics in this branch are rendered by MapLibre:
@@ -54,6 +54,9 @@ private const val POSITION_LAYER = "litedash-position-dot"\nprivate const val VE
 fun VersaTilesMapSurface(
     latitude: Double,
     longitude: Double,
+    cameraLatitude: Double = latitude,
+    cameraLongitude: Double = longitude,
+    destination: Pair<Double, Double>? = null,
     zoom: Double,
     bearing: Double,
     tilt: Double,
@@ -82,8 +85,11 @@ fun VersaTilesMapSurface(
     val vehicleGeoJson = remember(latitude, longitude, vehicleBitmap, vehicleBearing) {
         if (vehicleBitmap != null) vehiclePointCollection(latitude, longitude, vehicleBearing) else emptyPointCollection()
     }
-    val latest = remember(routeGeoJson, positionGeoJson, vehicleGeoJson, vehicleBitmap, vehicleBearing) {
-        OverlayPayload(routeGeoJson, positionGeoJson, vehicleGeoJson, vehicleBitmap, vehicleBearing)
+    val destinationGeoJson = remember(destination) {
+        destination?.let { pointCollection(it.first, it.second) } ?: emptyPointCollection()
+    }
+    val latest = remember(routeGeoJson, positionGeoJson, vehicleGeoJson, destinationGeoJson, vehicleBitmap, vehicleBearing) {
+        OverlayPayload(routeGeoJson, positionGeoJson, vehicleGeoJson, destinationGeoJson, vehicleBitmap, vehicleBearing)
     }
     val latestOverlay = rememberUpdatedState(latest)
     val mapView = remember(context) {
@@ -106,8 +112,8 @@ fun VersaTilesMapSurface(
                     installOverlayLayers(style, latestOverlay.value.vehicleBitmap)
                     applyOverlays(style, latestOverlay.value)
                     styleReady.value = true
-                    map.cameraPosition = camera(latitude, longitude, zoom, bearing, tilt)
-                    cameraKey.value = cameraSignature(latitude, longitude, zoom, bearing, tilt) + "|true"
+                    map.cameraPosition = camera(cameraLatitude, cameraLongitude, zoom, bearing, tilt)
+                    cameraKey.value = cameraSignature(cameraLatitude, cameraLongitude, zoom, bearing, tilt) + "|true"
                 }
             }
         }
@@ -215,6 +221,19 @@ private fun ensureOverlayLayers(style: Style) {
     if (style.getSource(VEHICLE_SOURCE) == null) {
         style.addSource(GeoJsonSource(VEHICLE_SOURCE, emptyPointCollection()))
     }
+    if (style.getSource(DESTINATION_SOURCE) == null) {
+        style.addSource(GeoJsonSource(DESTINATION_SOURCE, emptyPointCollection()))
+    }
+    if (style.getLayer(DESTINATION_LAYER) == null) {
+        style.addLayer(
+            CircleLayer(DESTINATION_LAYER, DESTINATION_SOURCE).withProperties(
+                circleRadius(8.0f),
+                circleColor("#FF8A00"),
+                circleStrokeColor("#FFFFFF"),
+                circleStrokeWidth(2.5f),
+            ),
+        )
+    }
     if (vehicleBitmap != null) {
         runCatching {
             if (style.getImage(VEHICLE_IMAGE) != null) style.removeImage(VEHICLE_IMAGE)
@@ -241,6 +260,7 @@ private fun applyOverlays(style: Style, payload: OverlayPayload) {
     route.setGeoJson(payload.routeGeoJson)
     position.setGeoJson(payload.positionGeoJson)
     vehicle.setGeoJson(payload.vehicleGeoJson)
+    style.getSourceAs<GeoJsonSource>(DESTINATION_SOURCE)?.setGeoJson(payload.destinationGeoJson)
     style.getLayerAs<SymbolLayer>(VEHICLE_LAYER)?.setProperties(iconRotate(payload.vehicleBearing.toFloat()))
 }
 
