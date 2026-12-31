@@ -163,7 +163,6 @@ fun VersaTilesMapSurface(
                 }
                 map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
                     style.addImage(POSITION_IMAGE, createGpsArrowBitmap())
-                    style.addImage(POSITION_IMAGE, createGpsArrowBitmap())
                     installOverlayLayers(style, latestOverlay.value.vehicleBitmap)
                     installVersaTiles3dBuildings(style)
                     applyOverlays(style, latestOverlay.value)
@@ -180,7 +179,7 @@ fun VersaTilesMapSurface(
         factory = { mapView },
         update = {
             val map = mapRef.value ?: return@AndroidView
-            val key = cameraSignature(cameraLatitude, cameraLongitude, zoom, bearing, tilt) + "|" + followPosition
+            val key = cameraSignature(effectiveCameraLatitude, effectiveCameraLongitude, zoom, bearing, tilt) + "|" + followPosition
             // MapLibre owns gestures. Only follow/recenter changes from LiteDash may move it again.
             if (cameraKey.value != key) {
                 if (followPosition) map.cameraPosition = camera(cameraLatitude, cameraLongitude, zoom, bearing, tilt)
@@ -190,6 +189,7 @@ fun VersaTilesMapSurface(
                 appliedStyle.value = styleUri
                 styleReady.value = false
                 map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
+                    style.addImage(POSITION_IMAGE, createGpsArrowBitmap())
                     installOverlayLayers(style, latestOverlay.value.vehicleBitmap)
                     installVersaTiles3dBuildings(style)
                     applyOverlays(style, latestOverlay.value)
