@@ -64,8 +64,13 @@ fun VersaTilesMapSurface(
     val mapRef = remember { mutableStateOf<MapLibreMap?>(null) }
     val appliedStyle = remember { mutableStateOf(styleUri) }
     val cameraKey = remember { mutableStateOf<String?>(null) }
-    val latest = remember(latitude, longitude, zoom, bearing, tilt, routePoints, showPosition) {
-        OverlayPayload(latitude, longitude, routePoints, showPosition)
+    // Route geometry is serialized only when the route changes, not on every GPS update.
+    val routeGeoJson = remember(routePoints) { routeCollection(routePoints) }
+    val positionGeoJson = remember(latitude, longitude, showPosition) {
+        if (showPosition) pointCollection(latitude, longitude) else emptyPointCollection()
+    }
+    val latest = remember(routeGeoJson, positionGeoJson) {
+        OverlayPayload(routeGeoJson, positionGeoJson)
     }
     val mapView = remember(context) {
         MapLibre.getInstance(context.applicationContext)
@@ -111,20 +116,15 @@ fun VersaTilesMapSurface(
                     installOverlayLayers(style)
                     applyOverlays(style, latest)
                 }
-            } else {
-                map.style?.let { style ->
-                    ensureOverlayLayers(style)
-                    applyOverlays(style, latest)
-                }
             }
         },
     )
 
-    LaunchedEffect(latitude, longitude, routePoints, showPosition, styleUri) {
-        mapRef.value?.style?.let { style ->
-            ensureOverlayLayers(style)
-            applyOverlays(style, latest)
-        }
+    LaunchedEffect(routeGeoJson, styleUri) {
+        mapRef.value?.style?.getSourceAs<GeoJsonSource>(ROUTE_SOURCE)?.setGeoJson(routeGeoJson)
+    }
+    LaunchedEffect(positionGeoJson, styleUri) {
+        mapRef.value?.style?.getSourceAs<GeoJsonSource>(POSITION_SOURCE)?.setGeoJson(positionGeoJson)
     }
 
     DisposableEffect(mapView, lifecycleOwner) {
@@ -149,10 +149,8 @@ fun VersaTilesMapSurface(
 }
 
 private data class OverlayPayload(
-    val latitude: Double,
-    val longitude: Double,
-    val routePoints: IntArray?,
-    val showPosition: Boolean,
+    val routeGeoJson: String,
+    val positionGeoJson: String,
 )
 
 private fun installOverlayLayers(style: Style) {
@@ -189,11 +187,8 @@ private fun ensureOverlayLayers(style: Style) {
 private fun applyOverlays(style: Style, payload: OverlayPayload) {
     val route = style.getSourceAs<GeoJsonSource>(ROUTE_SOURCE) ?: return
     val position = style.getSourceAs<GeoJsonSource>(POSITION_SOURCE) ?: return
-    route.setGeoJson(routeCollection(payload.routePoints))
-    position.setGeoJson(
-        if (payload.showPosition) pointCollection(payload.latitude, payload.longitude)
-        else emptyPointCollection(),
-    )
+    route.setGeoJson(payload.routeGeoJson)
+    position.setGeoJson(payload.positionGeoJson)
 }
 
 private fun routeCollection(points: IntArray?): String {
