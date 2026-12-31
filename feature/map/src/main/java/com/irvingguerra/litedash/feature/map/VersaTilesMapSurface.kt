@@ -63,6 +63,7 @@ fun VersaTilesMapSurface(
     val lifecycleOwner = context.findLifecycleOwner()
     val mapRef = remember { mutableStateOf<MapLibreMap?>(null) }
     val appliedStyle = remember { mutableStateOf(styleUri) }
+    val styleReady = remember { mutableStateOf(false) }
     val cameraKey = remember { mutableStateOf<String?>(null) }
     // Route geometry is serialized only when the route changes, not on every GPS update.
     val routeGeoJson = remember(routePoints) { routeCollection(routePoints) }
@@ -92,6 +93,7 @@ fun VersaTilesMapSurface(
                 map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
                     installOverlayLayers(style)
                     applyOverlays(style, latestOverlay.value)
+                    styleReady.value = true
                     map.cameraPosition = camera(latitude, longitude, zoom, bearing, tilt)
                     cameraKey.value = cameraSignature(latitude, longitude, zoom, bearing, tilt) + "|true"
                 }
@@ -113,6 +115,7 @@ fun VersaTilesMapSurface(
             }
             if (appliedStyle.value != styleUri) {
                 appliedStyle.value = styleUri
+                styleReady.value = false
                 map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
                     installOverlayLayers(style)
                     applyOverlays(style, latest)
