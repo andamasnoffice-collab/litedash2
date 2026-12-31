@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -97,8 +98,11 @@ fun VersaTilesMapSurface(
     val shownLatitude = smoothed.latitude
     val shownLongitude = smoothed.longitude
     val shownBearing = smoothed.bearing?.toDouble() ?: bearing
-    val effectiveCameraLatitude = if (followPosition) shownLatitude else cameraLatitude
-    val effectiveCameraLongitude = if (followPosition) shownLongitude else cameraLongitude
+    val autoFollowAfterIdle = remember { mutableStateOf(false) }
+    val resumeFollowPending = remember { mutableStateOf(false) }
+    val shouldFollowPosition = followPosition || autoFollowAfterIdle.value
+    val effectiveCameraLatitude = if (shouldFollowPosition) shownLatitude else cameraLatitude
+    val effectiveCameraLongitude = if (shouldFollowPosition) shownLongitude else cameraLongitude
     val context = LocalContext.current
     val lifecycleOwner = context.findLifecycleOwner()
     val mapRef = remember { mutableStateOf<MapLibreMap?>(null) }
@@ -140,8 +144,13 @@ fun VersaTilesMapSurface(
                 map.uiSettings.isRotateGesturesEnabled = interactive
                 map.uiSettings.isTiltGesturesEnabled = interactive
                 map.addOnCameraMoveStartedListener { reason ->
-                    userGestureActive.value =
-                        reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE
+                    val userGesture = reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE
+                    userGestureActive.value = userGesture
+                    if (userGesture) {
+                        // A new drag cancels the previous idle countdown and temporarily suspends GPS follow.
+                        resumeFollowPending.value = false
+                        autoFollowAfterIdle.value = false
+                    }
                 }
                 // The native SDK defaults to a 60-degree maximum pitch. Set it explicitly
                 // so the 3D setting is not silently clamped by the camera constraint.
@@ -159,6 +168,7 @@ fun VersaTilesMapSurface(
                             )
                         }
                     }
+                    if (interactive && userGestureActive.value) resumeFollowPending.value = true
                     userGestureActive.value = false
                 }
                 map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
@@ -190,11 +200,21 @@ fun VersaTilesMapSurface(
                     installVersaTiles3dBuildings(style)
                     applyOverlays(style, latestOverlay.value)
                     styleReady.value = true
-                    if (followPosition) map.cameraPosition = camera(effectiveCameraLatitude, effectiveCameraLongitude, zoom, bearing, tilt)
+                    if (shouldFollowPosition) map.cameraPosition = camera(effectiveCameraLatitude, effectiveCameraLongitude, zoom, bearing, tilt)
                 }
             }
         },
     )
+
+    // Resume GPS follow five seconds after the last completed user gesture. A new gesture
+    // clears resumeFollowPending, cancelling and restarting this countdown.
+    LaunchedEffect(resumeFollowPending.value) {
+        if (resumeFollowPending.value) {
+            delay(5_000)
+            autoFollowAfterIdle.value = true
+            resumeFollowPending.value = false
+        }
+    }
 
     // Keep the native MapLibre camera subscribed to every smoothed GPS fix. AndroidView.update
     // is not a reliable GPS observer on its own when the native view is retained/rebound.
@@ -206,11 +226,11 @@ fun VersaTilesMapSurface(
         zoom,
         bearing,
         tilt,
-        followPosition,
+        shouldFollowPosition,
         styleReady.value,
     ) {
         val map = mapRef.value
-        if (map != null && styleReady.value && followPosition) {
+        if (map != null && styleReady.value && shouldFollowPosition) {
             val key = cameraSignature(effectiveCameraLatitude, effectiveCameraLongitude, zoom, bearing, tilt) + "|true"
             if (cameraKey.value != key) {
                 map.cameraPosition = camera(effectiveCameraLatitude, effectiveCameraLongitude, zoom, bearing, tilt)
