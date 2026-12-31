@@ -572,7 +572,7 @@ private fun LiveMap(
             // El límite de la calle, arriba de lo demás (si cabe).
             if (tall) SpeedLimitSign(d, if (bigSign) LIMIT_SIGN else LIMIT_SIGN_SMALL)
             if (!centered || (look.tilted && !camera.following)) {
-                IconButton(Icons.recenter, { recenterMap(camera, look) }, size = 44.dp, background = c.surface.copy(alpha = 0.9f), color = c.accent)
+                IconButton(Icons.recenter, { recenterMap(camera, look, d.trip.bearing) }, size = 44.dp, background = c.surface.copy(alpha = 0.9f), color = c.accent)
             }
             if (!streetUnder) camera.street?.let { MapPill(Icons.location, it, c.text) }
             // En línea con la fecha de la pantalla atrás no baja nada (HTTPS falla): se dice eso, aunque el mapa sea chico.
