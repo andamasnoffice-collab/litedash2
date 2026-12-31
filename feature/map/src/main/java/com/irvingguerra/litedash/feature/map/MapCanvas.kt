@@ -294,7 +294,7 @@ class MapCamera(
      * Immediate recenter for native renderers (MapLibre) that own their gesture animation.
      * The Compose canvas keeps using [recenter] so its existing glide animation is unchanged.
      */
-    fun recenterImmediately() {
+    fun recenterImmediately(bearingDegrees: Float = 0f) {
         place = null
         reach = 0.0
         panX = 0.0
@@ -303,6 +303,7 @@ class MapCamera(
         scale = 1f
         following = true
         letGoByHand = false
+        turn = bearingDegrees
         resetGestureCamera()
         recenters++
     }
