@@ -77,8 +77,8 @@ private fun fetchLyrics(title: String, artist: String): LyricsResult? = runCatch
             val lines = parseLrc(synced)
             val readablePlain = plain.ifBlank {
                 synced.lineSequence().map { line ->
-                    line.replace(Regex("""^(?:\\[\\d{1,2}:\\d{2}(?:\\.\\d{1,3})?\\])+"""), "").trim()
-                }.filter { it.isNotBlank() }.joinToString("\\n")
+                    line.replace(Regex("""^(?:\[\d{1,2}:\d{2}(?:\.\d{1,3})?\])+"""), "").trim()
+                }.filter { it.isNotBlank() }.joinToString("\n")
             }
             val text = readablePlain.ifBlank { synced }
             val languageRank = when (detectLyricsLanguage(text)) {
