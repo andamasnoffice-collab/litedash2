@@ -1048,12 +1048,13 @@ private fun MapLookOptions(look: MapLook, guideCarView: Boolean, set: (MapLook) 
     // En 3D siempre va hacia donde vas y con el zoom de la velocidad: orientación y zoom son solo del mapa plano.
     if (look.tilted) {
         Label(stringResource(R.string.map_view_help), Typography.small, c.textMuted)
+        val maxTilt = if (look.provider == MapProvider.VERSATILES) 60 else 80
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button("−", { set(look.copy(tiltDegrees = (look.tiltDegrees - 1).coerceAtLeast(45))) }, enabled = look.tiltDegrees > 45)
-            Label("Inclinación personalizada: ${look.tiltDegrees}°", Typography.label, c.text)
-            Button("+", { set(look.copy(tiltDegrees = (look.tiltDegrees + 1).coerceAtMost(80))) }, enabled = look.tiltDegrees < 80)
+            Label("Inclinación personalizada: ${look.tiltDegrees.coerceAtMost(maxTilt)}°", Typography.label, c.text)
+            Button("+", { set(look.copy(tiltDegrees = (look.tiltDegrees + 1).coerceAtMost(maxTilt))) }, enabled = look.tiltDegrees < maxTilt)
         }
-        Label("45° · Suave     |     60° · Normal     |     80° · Maksimal", Typography.small, c.textMuted)
+        Label(if (look.provider == MapProvider.VERSATILES) "45° · Suave     |     60° · Máximo (MapLibre)" else "45° · Suave     |     60° · Normal     |     80° · Maksimal", Typography.small, c.textMuted)
     } else {
         Label(stringResource(R.string.map_orientation), Typography.label, c.textMuted)
         Segmented(
