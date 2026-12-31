@@ -181,13 +181,13 @@ class VersaTilesOfflineStore(context: Context) {
             override fun onList(regions: Array<OfflineRegion>?) {
                 val region = regions.orEmpty().firstOrNull { it.id == regionId }
                 if (region == null) {
-                    onError("Wilayah offline tidak ditemukan.")
+                    onFailure("Wilayah offline tidak ditemukan.")
                     return
                 }
                 region.setDownloadState(state)
             }
 
-            override fun onError(error: String) = onError(error)
+            override fun onError(error: String) = onFailure(error)
         })
     }
 }
