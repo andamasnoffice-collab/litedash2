@@ -51,13 +51,13 @@ private fun fetchLyrics(title: String, artist: String): LyricsResult? = runCatch
     // Search candidates instead of accepting the first exact-lookup result. Prefer Indonesian
     // lyrics when the song has an Indonesian version, then English; otherwise keep the best
     // matching original-language result rather than showing lyrics from a different song.
-    val query = "track_name=" + URLEncoder.encode(title, "UTF-8") +
-        "&artist_name=" + URLEncoder.encode(artist, "UTF-8")
+    val query = "q=" + URLEncoder.encode(listOf(title, artist).filter { it.isNotBlank() }.joinToString(" "), "UTF-8")
     val connection = (URL("https://lrclib.net/api/search?$query").openConnection() as HttpURLConnection).apply {
-        connectTimeout = 4500
-        readTimeout = 4500
+        connectTimeout = 8000
+        readTimeout = 8000
         requestMethod = "GET"
-        setRequestProperty("User-Agent", "LiteDash/lyrics")
+        setRequestProperty("User-Agent", "LiteDash/lyrics (Android)")
+        setRequestProperty("Accept", "application/json")
     }
     try {
         if (connection.responseCode != 200) return null
@@ -67,18 +67,26 @@ private fun fetchLyrics(title: String, artist: String): LyricsResult? = runCatch
             val json = candidates.optJSONObject(index) ?: return@mapNotNull null
             val candidateTitle = json.optString("trackName")
             val candidateArtist = json.optString("artistName")
-            if (!sameTrack(title, candidateTitle) || !sameTrack(artist, candidateArtist)) return@mapNotNull null
+            if (!sameTrack(title, candidateTitle)) return@mapNotNull null
+            if (artist.isNotBlank() && candidateArtist.isNotBlank() &&
+                !sameTrack(artist, candidateArtist) && !sameTrack(candidateArtist, artist)
+            ) return@mapNotNull null
             val synced = json.optString("syncedLyrics")
             val plain = json.optString("plainLyrics")
             if (synced.isBlank() && plain.isBlank()) return@mapNotNull null
-            val text = if (synced.isNotBlank()) synced else plain
+            val lines = parseLrc(synced)
+            val readablePlain = plain.ifBlank {
+                synced.lineSequence().map { line ->
+                    line.replace(Regex("""^(?:\\[\\d{1,2}:\\d{2}(?:\\.\\d{1,3})?\\])+"""), "").trim()
+                }.filter { it.isNotBlank() }.joinToString("\\n")
+            }
+            val text = readablePlain.ifBlank { synced }
             val languageRank = when (detectLyricsLanguage(text)) {
                 LyricsLanguage.INDONESIAN -> 0
                 LyricsLanguage.ENGLISH -> 1
                 LyricsLanguage.OTHER -> 2
             }
-            val lines = parseLrc(synced)
-            Triple(languageRank, index, LyricsResult(lines, plain))
+            Triple(languageRank, index, LyricsResult(lines, readablePlain))
         }
         ranked.minWithOrNull(compareBy<Triple<Int, Int, LyricsResult>> { it.first }.thenBy { it.second })?.third
     } finally { connection.disconnect() }
@@ -109,13 +117,21 @@ private fun detectLyricsLanguage(text: String): LyricsLanguage {
     }
 }
 
-private fun parseLrc(lrc: String): List<LyricLine> {
-    val regex = Regex("""\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\](.*)""")
-    return lrc.lineSequence().mapNotNull { raw ->
-        val m = regex.matchEntire(raw.trim()) ?: return@mapNotNull null
-        val fraction = m.groupValues[3].padEnd(3, '0').take(3).toLongOrNull() ?: 0L
-        LyricLine((m.groupValues[1].toLong() * 60 + m.groupValues[2].toLong()) * 1000 + fraction, m.groupValues[4].trim())
-    }.filter { it.text.isNotBlank() }.toList()
+internal fun parseLrc(lrc: String): List<LyricLine> {
+    val timestamp = Regex("""\\[(\\d{1,2}):(\\d{2})(?:[.:](\\d{1,3}))?\\]""")
+    return lrc.lineSequence().flatMap { raw ->
+        val matches = timestamp.findAll(raw).toList()
+        if (matches.isEmpty()) return@flatMap emptySequence()
+        val text = raw.substring(matches.last().range.last + 1).trim()
+        if (text.isBlank()) return@flatMap emptySequence()
+        matches.asSequence().map { match ->
+            val fraction = match.groupValues[3].padEnd(3, '0').take(3).toLongOrNull() ?: 0L
+            LyricLine(
+                (match.groupValues[1].toLong() * 60 + match.groupValues[2].toLong()) * 1000 + fraction,
+                text,
+            )
+        }
+    }.sortedBy { it.atMs }.toList()
 }
 
 @Composable
