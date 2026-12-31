@@ -72,11 +72,9 @@ fun VersaTilesMapSurface(
                 else -> Unit
             }
         }
+        // LifecycleEventObserver is synchronized to the owner's current state when registered.
+        // Do not replay START/RESUME manually or MapView receives duplicate lifecycle calls.
         lifecycleOwner?.lifecycle?.addObserver(observer)
-        lifecycleOwner?.lifecycle?.currentState?.let { state ->
-            if (state.isAtLeast(Lifecycle.State.STARTED)) mapView.onStart()
-            if (state.isAtLeast(Lifecycle.State.RESUMED)) mapView.onResume()
-        }
         onDispose {
             lifecycleOwner?.lifecycle?.removeObserver(observer)
             mapRef.value = null
