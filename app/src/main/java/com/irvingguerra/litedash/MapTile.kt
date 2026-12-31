@@ -489,7 +489,7 @@ private fun LiveMap(
     val c = LocalColors.current
     KeepTripRunning(d.trip)
     val context = LocalContext.current
-    val store = rememberTileStore(d, look, c.dark, tileId)
+    val store = if (look.provider == MapProvider.OPENMAPS) rememberTileStore(d, look, c.dark, tileId) else null
     // Tapado (por el mapa en grande o un panel) se queda como está: no pide teselas ni anima.
     val active = !LocalHomeCovered.current
     val position = d.trip.position
@@ -526,7 +526,7 @@ private fun LiveMap(
             )
         } else {
             MapCanvas(
-                store, position.latitude, position.longitude, d.trip.bearing, kmh, look, Modifier.fillMaxSize(), camera, navigating,
+                store!!, position.latitude, position.longitude, d.trip.bearing, kmh, look, Modifier.fillMaxSize(), camera, navigating,
                 active = active, onTap = onTap, pin = pin, onLongPress = onLongPress, route = route, fixedZoom = fixedZoom, focus = focus,
                 marker = marker, roadMarks = rememberMapCameras(d), crossStreets = rememberCrossStreets(look),
                 underArrow = if (streetUnder) camera.street?.let { { StreetPill(it) } } else null,
@@ -599,7 +599,7 @@ internal fun MapBackdrop(d: Dependencies, focus: Rect?, covered: Boolean, guide:
             }
         }
     }
-    val store = rememberTileStore(d, look, c.dark, BACKDROP_KEY)
+    val store = if (look.provider == MapProvider.OPENMAPS) rememberTileStore(d, look, c.dark, BACKDROP_KEY) else null
     val camera = sharedMapCamera(BACKDROP_KEY)
     val position = d.trip.position ?: return
     val kmh = d.bus.watch(Signal.SPEED)
@@ -633,7 +633,7 @@ internal fun MapBackdrop(d: Dependencies, focus: Rect?, covered: Boolean, guide:
             )
         } else {
             MapCanvas(
-                store, mapLatitude, mapLongitude,
+                store!!, mapLatitude, mapLongitude,
                 if (guiding) youBearing(d, session, s) else d.trip.bearing, kmh, look, Modifier.fillMaxSize(), camera, navigating,
                 active = !LocalHomeCovered.current && !covered, focus = view, interactive = false,
                 navigation = guiding, steadyHeading = !onRoute, turnAhead = onRoute && turnAhead(session.route, s),
