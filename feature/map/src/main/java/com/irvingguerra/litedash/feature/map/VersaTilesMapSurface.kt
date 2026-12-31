@@ -64,6 +64,8 @@ private const val VEHICLE_LAYER = "litedash-vehicle-icon"
 private const val VEHICLE_IMAGE = "litedash-vehicle-image"
 private const val DESTINATION_SOURCE = "litedash-destination-source"
 private const val DESTINATION_LAYER = "litedash-destination-pin"
+private const val GPS_CAMERA_TOP_PADDING_RATIO = 0.18f
+private const val GPS_ARROW_ICON_SCALE = 0.68f
 
 /**
  * VersaTiles-native renderer. Basemap, overlays, camera gestures and offline regions are owned
@@ -155,6 +157,12 @@ fun VersaTilesMapSurface(
                 // The native SDK defaults to a 60-degree maximum pitch. Set it explicitly
                 // so the 3D setting is not silently clamped by the camera constraint.
                 map.setMaxPitchPreference(60.0)
+                // Shift the visible camera center downward so the GPS marker sits below screen center.
+                val applyGpsCameraPadding = {
+                    val height = mapView.height
+                    if (height > 0) map.setPadding(0, (height * GPS_CAMERA_TOP_PADDING_RATIO).toInt(), 0, 0)
+                }
+                mapView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyGpsCameraPadding() }
                 map.addOnCameraIdleListener {
                     if (interactive && userGestureActive.value) {
                         val position = map.cameraPosition
@@ -361,7 +369,7 @@ private fun ensureOverlayLayers(style: Style, vehicleBitmap: Bitmap? = null) {
         style.addLayer(
             SymbolLayer(POSITION_LAYER, POSITION_SOURCE).withProperties(
                 iconImage(POSITION_IMAGE),
-                iconSize(1.0f),
+                iconSize(GPS_ARROW_ICON_SCALE),
                 iconRotate(0.0f),
                 iconAllowOverlap(true),
                 iconIgnorePlacement(true),
