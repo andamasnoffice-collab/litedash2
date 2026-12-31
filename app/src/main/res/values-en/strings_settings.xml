@@ -27,17 +27,17 @@
     <string name="glass_depth_thick">Thick</string>
     <string name="cards_themes">Combinations</string>
     <string name="language_search">Find your language</string>
-    <string name="language_not_found">That language isn't here yet. Help us translate it at litedash.dev/en/translate.</string>
+    <string name="language_not_found">That language isn’t here yet. Help us translate it at litedash.dev/en/translate.</string>
     <plurals name="language_show_all">
         <item quantity="one">See the language (%d)</item>
         <item quantity="other">See all languages (%d)</item>
     </plurals>
     <string name="language_show_less">Show fewer</string>
     <string name="cameras">Cameras</string>
-    <string name="camera_help">Watch your head unit's cameras live. Nothing is recorded or saved.</string>
+    <string name="camera_help">Watch your head unit’s cameras live. Nothing is recorded or saved.</string>
     <string name="camera_allow">Allow camera</string>
-    <string name="camera_none">This head unit doesn't expose cameras to apps.</string>
+    <string name="camera_none">This head unit doesn’t expose cameras to apps.</string>
     <string name="camera_n">Camera %1$d</string>
     <string name="camera_turn">Rotate</string>
-    <string name="camera_failed">Couldn't open it. Another app is using it or it has no signal.</string>
+    <string name="camera_failed">Couldn’t open it. Another app is using it or it has no signal.</string>
 </resources>
