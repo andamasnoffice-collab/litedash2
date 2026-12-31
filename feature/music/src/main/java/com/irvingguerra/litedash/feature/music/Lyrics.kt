@@ -118,7 +118,7 @@ private fun detectLyricsLanguage(text: String): LyricsLanguage {
 }
 
 internal fun parseLrc(lrc: String): List<LyricLine> {
-    val timestamp = Regex("""\\[(\\d{1,2}):(\\d{2})(?:[.:](\\d{1,3}))?\\]""")
+    val timestamp = Regex("""\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]""")
     return lrc.lineSequence().flatMap { raw ->
         val matches = timestamp.findAll(raw).toList()
         if (matches.isEmpty()) return@flatMap emptySequence()
