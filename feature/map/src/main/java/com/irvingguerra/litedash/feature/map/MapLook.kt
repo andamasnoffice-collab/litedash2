@@ -29,9 +29,12 @@ enum class MapStyle(val stored: String) { THEME("theme"), LIGHT("light"), DARK("
  */
 enum class MapPalettes(val stored: String) { FACTORY("factory"), COLORFUL("colorful"), NATURAL("natural"), MUTED("muted"), GRAYSCALE("grayscale"), TONER("toner"), INTERFACE("interface"), CUSTOM("custom"), COAST("coast") }
 
-/** VersaTiles is an online renderer; without connectivity, keep the existing offline OpenMaps renderer. */
-fun effectiveMapProvider(preferred: MapProvider, online: Boolean): MapProvider =
-    if (online) preferred else MapProvider.OPENMAPS
+/**
+ * Provider selection is explicit. Network availability must not silently switch the renderer:
+ * OpenMaps uses its own online/offline tile pipeline; VersaTiles uses MapLibre and its own
+ * downloaded offline regions. The selected provider remains selected when connectivity changes.
+ */
+fun effectiveMapProvider(preferred: MapProvider, online: Boolean): MapProvider = preferred
 
 /** Official VersaTiles colorful style, rendered by MapLibre Native. */
 const val VERSATILES_STYLE_URL = "https://tiles.versatiles.org/assets/styles/colorful/style.json"
@@ -43,7 +46,7 @@ const val VERSATILES_STYLE_URL = "https://tiles.versatiles.org/assets/styles/col
  */
 @Immutable
 data class MapLook(
-    /** Fuente elegida por el usuario; sin conexión siempre se resuelve a OpenMaps. */
+    /** Fuente elegida por el usuario; se mantiene al cambiar la conectividad. */
     val provider: MapProvider = MapProvider.OPENMAPS,
     val orientation: MapOrientation = MapOrientation.NORTH,
     val zoom: MapZoom = MapZoom.AUTO,
