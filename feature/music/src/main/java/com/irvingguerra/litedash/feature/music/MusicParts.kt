@@ -210,7 +210,8 @@ internal fun MediaTile(
         // Con piel de vidrio y carátula, la carátula llena la tarjeta ([CoverBleed]); en los chicos, en su cuadro.
         val bleed = song?.takeIf { artwork && it.artwork != null && LocalCardLook.current.style.see && !LocalPlainCard.current }
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            if (bleed != null && bleedFits(maxWidth, maxHeight)) return@BoxWithConstraints CoverBleed(bleed, label, skip, text, controls)
+            // Lyrics must remain visible: the full-bleed glass path used to return early and omit belowArtwork.
+            if (bleed != null && belowArtwork == null && bleedFits(maxWidth, maxHeight)) return@BoxWithConstraints CoverBleed(bleed, label, skip, text, controls)
             BoxWithConstraints(Modifier.fillMaxSize().padding(TilePadding)) {
                 val tall = maxHeight > 150.dp
                 // La etiqueta solo si deja lugar al título, el subtítulo y la barra.
@@ -219,6 +220,25 @@ internal fun MediaTile(
                     if (shown) Label(label.uppercase(), Typography.label, LocalColors.current.textMuted, 1, Modifier.padding(bottom = 2.dp))
                     // Si no cupo, la app va en la línea de abajo ([SongDetail]): siempre se sabe qué suena.
                     CompositionLocalProvider(LocalHiddenLabel provides label.takeIf { !shown }) { text(tall) }
+                }
+                // Music widgets with lyrics use a consistent panoramic 3:1 album strip, followed by
+                // readable lyric lines, then track details and playback controls.
+                if (belowArtwork != null && tall) {
+                    return@BoxWithConstraints Column(
+                        Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        if (artwork) Artwork(
+                            song,
+                            Modifier.fillMaxWidth().aspectRatio(3.0f).heightIn(max = 132.dp),
+                            Radius.inner,
+                            icon,
+                        )
+                        belowArtwork()
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) { labeled() }
+                        controls(Modifier.padding(top = 4.dp), !skip)
+                    }
                 }
                 if (tall && maxWidth < maxHeight * 1.5f) {
                     // Una columna del tablero: carátula arriba, el resto abajo y centrado.
