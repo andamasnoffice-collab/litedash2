@@ -1219,6 +1219,36 @@ private fun rememberGlide(
  * No anima nada: solo se queda con el que se ve mientras el nuevo no se aleje lo bastante. [steady] = false lo deja
  * pasar tal cual (p. ej. sobre la ruta, cuyo rumbo ya viene quieto).
  */
+/** Smoothed GPS pose shared by native map renderers; uses the same glide and heading hold as MapCanvas. */
+internal data class SmoothedGpsPosition(
+    val latitude: Double,
+    val longitude: Double,
+    val bearing: Float?,
+)
+
+@Composable
+internal fun rememberSmoothedGpsPosition(
+    latitude: Double,
+    longitude: Double,
+    bearing: Float?,
+    speedKmh: Float?,
+    active: Boolean = true,
+    steadyHeading: Boolean = true,
+): SmoothedGpsPosition {
+    val stableBearing = rememberSteadyHeading(bearing, steadyHeading)
+    val glide = rememberGlide(
+        latitude,
+        longitude,
+        stableBearing,
+        active,
+        creeping = speedKmh != null && speedKmh < CREEP_KMH,
+        path = null,
+        done = 0f,
+    )
+    val pose = glide.read()
+    return SmoothedGpsPosition(pose.lat, pose.lon, pose.bearing.takeUnless { it.isNaN() })
+}
+
 @Composable
 fun rememberSteadyHeading(fresh: Float?, steady: Boolean = true): Float? {
     val hold = remember { HeadingHold() }
