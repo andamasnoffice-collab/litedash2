@@ -47,6 +47,7 @@ class VersaTilesOfflineStore(context: Context) {
         west: Double,
         minZoom: Double = 5.0,
         maxZoom: Double = 16.0,
+        styleUri: String = VERSATILES_STYLE_URL,
         onCreated: (Long) -> Unit,
         onProgress: (Progress) -> Unit = {},
         onFailure: (String) -> Unit,
@@ -71,7 +72,7 @@ class VersaTilesOfflineStore(context: Context) {
         val metadata = JSONObject()
             .put("name", name.trim())
             .put("provider", "versatiles")
-            .put("style", VERSATILES_STYLE_URL)
+            .put("style", styleUri)
             .toString()
             .toByteArray(Charsets.UTF_8)
 
