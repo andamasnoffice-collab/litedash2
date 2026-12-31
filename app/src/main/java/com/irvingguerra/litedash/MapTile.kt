@@ -641,7 +641,7 @@ internal fun MapBackdrop(d: Dependencies, focus: Rect?, covered: Boolean, guide:
         val mapLongitude = if (onRoute) s.lon else position.longitude
         val nativeZoom = camera.nativeZoomLevel ?: look.zoom.level?.toDouble() ?: 16.0
         val nativeBearing = when {
-            guiding -> youBearing(d, session, s).toDouble()
+            guiding -> (youBearing(d, session, s) ?: (d.trip.bearing ?: 0f)).toDouble()
             look.tilted || look.orientation == MapOrientation.HEADING -> (d.trip.bearing ?: 0f).toDouble()
             look.orientation == MapOrientation.NORTH_UP -> 0.0
             else -> 0.0
@@ -924,10 +924,16 @@ fun CustomizeMapPanel(d: Dependencies, tileId: String, close: () -> Unit, openLo
  */
 @Composable
 internal fun MapLookSettings(d: Dependencies) {
-    val look = rememberMapLook(d)
+    // Keep the selected provider in Compose state as well as preferences so the live preview
+    // switches renderer immediately when the segmented control changes.
+    var look by remember(d) { mutableStateOf(MapLook.parse(d.prefs.mapLook.orEmpty())) }
+    val updateLook: (MapLook) -> Unit = { next ->
+        look = next
+        applyMapLook(d, next)
+    }
     val (granted, _) = rememberGpsPermission(d)
     val options = @Composable { m: Modifier ->
-        Column(m, verticalArrangement = Arrangement.spacedBy(14.dp)) { MapLookOptions(look, d.prefs.guideCarView) { applyMapLook(d, it) } }
+        Column(m, verticalArrangement = Arrangement.spacedBy(14.dp)) { MapLookOptions(look, d.prefs.guideCarView, updateLook) }
     }
     if (!granted) return options(Modifier.fillMaxWidth())
     BoxWithConstraints(Modifier.fillMaxWidth()) {
