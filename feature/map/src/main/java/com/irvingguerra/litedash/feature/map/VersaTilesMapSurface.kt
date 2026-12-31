@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -18,10 +19,29 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.PropertyFactory.circleColor
+import org.maplibre.android.style.layers.PropertyFactory.circleRadius
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.layers.PropertyFactory.lineColor
+import org.maplibre.android.style.layers.PropertyFactory.lineWidth
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.pow
+
+private const val ROUTE_SOURCE = "litedash-route-source"
+private const val ROUTE_LAYER = "litedash-route-line"
+private const val POSITION_SOURCE = "litedash-position-source"
+private const val POSITION_LAYER = "litedash-position-dot"
 
 /**
- * Native VersaTiles surface. This is deliberately a base-map primitive: GPS, route and vehicle
- * overlays remain owned by LiteDash until the renderer hand-off is completed.
+ * Native VersaTiles surface. All map graphics in this branch are rendered by MapLibre:
+ * route and live position are GeoJSON sources owned by this style, not OpenMaps canvas overlays.
+ *
+ * [routePoints] stores alternating latitude/longitude values in microdegrees.
  */
 @Composable
 fun VersaTilesMapSurface(
@@ -32,35 +52,67 @@ fun VersaTilesMapSurface(
     tilt: Double,
     modifier: Modifier = Modifier,
     styleUri: String = VERSATILES_STYLE_URL,
+    routePoints: IntArray? = null,
+    showPosition: Boolean = true,
+    followPosition: Boolean = true,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = context.findLifecycleOwner()
     val mapRef = remember { mutableStateOf<MapLibreMap?>(null) }
     val appliedStyle = remember { mutableStateOf(styleUri) }
+    val cameraKey = remember { mutableStateOf<String?>(null) }
+    val latest = remember(latitude, longitude, zoom, bearing, tilt, routePoints, showPosition) {
+        OverlayPayload(latitude, longitude, routePoints, showPosition)
+    }
     val mapView = remember(context) {
         MapLibre.getInstance(context.applicationContext)
         MapView(context).apply {
             onCreate(Bundle())
             getMapAsync { map ->
                 mapRef.value = map
-                map.setStyle(Style.Builder().fromUri(styleUri))
-                map.cameraPosition = camera(latitude, longitude, zoom, bearing, tilt)
+                map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
+                    installOverlayLayers(style)
+                    applyOverlays(style, latest)
+                    map.cameraPosition = camera(latitude, longitude, zoom, bearing, tilt)
+                    cameraKey.value = cameraSignature(latitude, longitude, zoom, bearing, tilt)
+                }
             }
         }
     }
-    val latestCamera = camera(latitude, longitude, zoom, bearing, tilt)
 
     AndroidView(
         modifier = modifier,
         factory = { mapView },
         update = {
-            mapRef.value?.cameraPosition = latestCamera
+            val map = mapRef.value ?: return@AndroidView
+            val key = cameraSignature(latitude, longitude, zoom, bearing, tilt)
+            // Do not fight MapLibre's native pan/zoom gestures. Recenter/follow updates are
+            // applied only while LiteDash says the camera is following the live position.
+            if (followPosition && cameraKey.value != key) {
+                map.cameraPosition = camera(latitude, longitude, zoom, bearing, tilt)
+                cameraKey.value = key
+            }
             if (appliedStyle.value != styleUri) {
                 appliedStyle.value = styleUri
-                mapRef.value?.setStyle(Style.Builder().fromUri(styleUri))
+                map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
+                    installOverlayLayers(style)
+                    applyOverlays(style, latest)
+                }
+            } else {
+                map.style?.let { style ->
+                    ensureOverlayLayers(style)
+                    applyOverlays(style, latest)
+                }
             }
         },
     )
+
+    LaunchedEffect(latitude, longitude, routePoints, showPosition, styleUri) {
+        mapRef.value?.style?.let { style ->
+            ensureOverlayLayers(style)
+            applyOverlays(style, latest)
+        }
+    }
 
     DisposableEffect(mapView, lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -72,8 +124,6 @@ fun VersaTilesMapSurface(
                 else -> Unit
             }
         }
-        // LifecycleEventObserver is synchronized to the owner's current state when registered.
-        // Do not replay START/RESUME manually or MapView receives duplicate lifecycle calls.
         lifecycleOwner?.lifecycle?.addObserver(observer)
         onDispose {
             lifecycleOwner?.lifecycle?.removeObserver(observer)
@@ -84,6 +134,94 @@ fun VersaTilesMapSurface(
         }
     }
 }
+
+private data class OverlayPayload(
+    val latitude: Double,
+    val longitude: Double,
+    val routePoints: IntArray?,
+    val showPosition: Boolean,
+)
+
+private fun installOverlayLayers(style: Style) {
+    ensureOverlayLayers(style)
+}
+
+private fun ensureOverlayLayers(style: Style) {
+    if (style.getSource(ROUTE_SOURCE) == null) {
+        style.addSource(GeoJsonSource(ROUTE_SOURCE, emptyLineCollection()))
+    }
+    if (style.getSource(POSITION_SOURCE) == null) {
+        style.addSource(GeoJsonSource(POSITION_SOURCE, emptyPointCollection()))
+    }
+    if (style.getLayer(ROUTE_LAYER) == null) {
+        style.addLayer(
+            LineLayer(ROUTE_LAYER, ROUTE_SOURCE).withProperties(
+                lineColor("#2589FF"),
+                lineWidth(5.0f),
+            ),
+        )
+    }
+    if (style.getLayer(POSITION_LAYER) == null) {
+        style.addLayer(
+            CircleLayer(POSITION_LAYER, POSITION_SOURCE).withProperties(
+                circleRadius(7.0f),
+                circleColor("#FFFFFF"),
+                circleStrokeColor("#1769D2"),
+                circleStrokeWidth(3.0f),
+            ),
+        )
+    }
+}
+
+private fun applyOverlays(style: Style, payload: OverlayPayload) {
+    val route = style.getSourceAs<GeoJsonSource>(ROUTE_SOURCE) ?: return
+    val position = style.getSourceAs<GeoJsonSource>(POSITION_SOURCE) ?: return
+    route.setGeoJson(routeCollection(payload.routePoints))
+    position.setGeoJson(
+        if (payload.showPosition) pointCollection(payload.latitude, payload.longitude)
+        else emptyPointCollection(),
+    )
+}
+
+private fun routeCollection(points: IntArray?): String {
+    if (points == null || points.size < 4) return emptyLineCollection()
+    val coordinates = JSONArray()
+    var i = 0
+    while (i + 1 < points.size) {
+        coordinates.put(JSONArray().put(points[i + 1] / 1_000_000.0).put(points[i] / 1_000_000.0))
+        i += 2
+    }
+    if (coordinates.length() < 2) return emptyLineCollection()
+    return JSONObject()
+        .put("type", "FeatureCollection")
+        .put("features", JSONArray().put(
+            JSONObject()
+                .put("type", "Feature")
+                .put("properties", JSONObject())
+                .put("geometry", JSONObject().put("type", "LineString").put("coordinates", coordinates)),
+        ))
+        .toString()
+}
+
+private fun pointCollection(latitude: Double, longitude: Double): String =
+    JSONObject()
+        .put("type", "FeatureCollection")
+        .put("features", JSONArray().put(
+            JSONObject()
+                .put("type", "Feature")
+                .put("properties", JSONObject())
+                .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray().put(longitude).put(latitude))),
+        ))
+        .toString()
+
+private fun emptyLineCollection(): String =
+    """{"type":"FeatureCollection","features":[]}"""
+
+private fun emptyPointCollection(): String =
+    """{"type":"FeatureCollection","features":[]}"""
+
+private fun cameraSignature(latitude: Double, longitude: Double, zoom: Double, bearing: Double, tilt: Double): String =
+    "$latitude|$longitude|$zoom|$bearing|$tilt"
 
 private fun camera(
     latitude: Double,
