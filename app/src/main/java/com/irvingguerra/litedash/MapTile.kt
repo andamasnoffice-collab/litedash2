@@ -280,7 +280,7 @@ fun MapExpanded(
     val route = routing?.route
     val unselect = {
         search.clear()
-        recenterMap(camera, look, d.trip.bearing ?: 0f)
+        recenterMap(camera, look)
     }
     // Al cerrar la ruta, el mapa regresa al lugar.
     val closeRoute = {
@@ -1002,14 +1002,8 @@ private fun MapCompass(d: Dependencies, look: MapLook, camera: MapCamera, modifi
 private val COMPASS_HEIGHT = 150.dp
 
 /** Recentrado nativo inmediato para VersaTiles; OpenMaps conserva su animación de cámara actual. */
-private fun recenterMap(camera: MapCamera, look: MapLook, tripBearing: Float) {
+private fun recenterMap(camera: MapCamera, look: MapLook) {
     if (look.provider == MapProvider.VERSATILES) {
-        val bearing = when {
-            look.tilted || look.orientation == MapOrientation.HEADING -> tripBearing
-            look.orientation == MapOrientation.NORTH_UP -> 0f
-            camera.driving -> tripBearing
-            else -> 0f
-        }
         camera.recenterPositionOnly()
     } else {
         camera.recenter()
