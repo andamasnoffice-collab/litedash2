@@ -31,7 +31,7 @@
     <string name="phone_link_ok">Your phone and the screen are talking</string>
     <string name="phone_music_blocked">To see your music here, open LiteDash Connect and tap “Allow” under Link</string>
     <string name="phone_link_no_network">The screen isn’t on any network with your phone</string>
-    <string name="phone_link_open_app">Your phone isn't answering: unlock it or open LiteDash Connect on this same network</string>
+    <string name="phone_link_open_app">Your phone isn’t answering: unlock it or open LiteDash Connect on this same network</string>
     <string name="phone_sound">Sound</string>
     <string name="phone_sound_ok">Bluetooth connected · %1$s</string>
     <string name="phone_sound_ok_plain">Bluetooth connected</string>
@@ -45,19 +45,19 @@
     <string name="phone_search_now">Search now</string>
     <string name="phone_unlink">Unlink</string>
     <string name="phone_unlink_question">Unlink this phone?</string>
-    <string name="phone_unlink_message">To connect it again you'll have to scan the code again from LiteDash Connect.</string>
+    <string name="phone_unlink_message">To connect it again you’ll have to scan the code again from LiteDash Connect.</string>
     <string name="phone_no_sound">No sound? Connect Bluetooth</string>
     <string name="music_mode_phone">While your phone is connected and plays music, the Music widget shows and controls it. When it leaves, it goes back to what you had.</string>
     <!-- Lo que ve el celular cuando no se pudo cambiar tu auto (carJob failed). -->
     <string name="phone_job_unknown">The catalog info for that car is missing</string>
     <string name="phone_job_no_finish">This model has no finishes</string>
     <string name="phone_job_damaged">The file arrived damaged</string>
-    <string name="phone_job_unexpected">The screen didn't ask for that file</string>
+    <string name="phone_job_unexpected">The screen didn’t ask for that file</string>
     <string name="phone_job_busy">The screen is downloading something else; try again in a moment</string>
-    <string name="phone_job_install_failed">The screen couldn't install it</string>
+    <string name="phone_job_install_failed">The screen couldn’t install it</string>
     <!-- "Phone screen" widget (PROTOCOLO_LINK §5n). -->
     <string name="tile_phone_screen">Phone screen</string>
-    <string name="tile_phone_screen_help">What's on your phone, through LiteDash Connect. View only</string>
+    <string name="tile_phone_screen_help">What’s on your phone, through LiteDash Connect. View only</string>
     <string name="phone_screen_pair">Link your phone in Settings → Phone</string>
     <string name="phone_screen_offline">Open LiteDash Connect on your phone</string>
     <string name="phone_screen_update">Update LiteDash Connect to see it here</string>
@@ -71,12 +71,12 @@
     <string name="tile_app_window_help">Waze, Maps or any app, live inside the widget. Your screen must allow freeform windows</string>
     <string name="add_app_window_help">Live in a window inside the widget, without leaving home</string>
     <string name="app_window_open">Tap to open %1$s</string>
-    <string name="app_window_failed">%1$s didn't open in a window. Tap to try again</string>
+    <string name="app_window_failed">%1$s didn’t open in a window. Tap to try again</string>
     <string name="app_window_outside">%1$s was already open. Close it in Recents and tap here</string>
     <string name="app_window_busy">This page already has an app in a window</string>
     <string name="app_window_small">Make the widget bigger</string>
     <string name="app_window_off_title">Freeform windows are off on your screen</string>
-    <string name="app_window_off_steps">In Developer options turn on “Enable freeform windows” and restart the screen. If you can't see them: Settings → About device → tap “Build number” 7 times</string>
+    <string name="app_window_off_steps">In Developer options turn on “Enable freeform windows” and restart the screen. If you can’t see them: Settings → About device → tap “Build number” 7 times</string>
     <string name="app_window_developer">Developer options</string>
     <string name="app_window_try">Try anyway</string>
     <string name="app_window_needs_android10">This widget needs Android 10 or newer</string>
