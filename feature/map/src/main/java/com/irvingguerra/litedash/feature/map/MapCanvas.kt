@@ -241,7 +241,7 @@ internal fun tiltFor(z: Float, driveZoom: Float): Float = (z - (driveZoom - 1)).
  * Zoom automático estable por zona de velocidad: hasta 15 km/j cerca, 16–40 km/j medio y más de 40 km/j lejos.
  * Se mantiene el margen de giro y el modo norte arriba. La cámara anima los cambios para evitar saltos visuales.
  */
-internal fun navZoomFor(kmh: Float?, driveZoom: Int, turnAhead: Boolean, northUp: Boolean): Float {
+fun navZoomFor(kmh: Float?, driveZoom: Int, turnAhead: Boolean, northUp: Boolean): Float {
     val speed = (kmh ?: 0f).coerceAtLeast(0f)
     val drop = when {
         speed <= NAV_SLOW_KMH -> 0f
