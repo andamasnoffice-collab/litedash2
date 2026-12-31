@@ -280,7 +280,7 @@ fun MapExpanded(
     val route = routing?.route
     val unselect = {
         search.clear()
-        recenterMap(camera, look, d.trip.bearing)
+        recenterMap(camera, look, d.trip.bearing ?: 0f)
     }
     // Al cerrar la ruta, el mapa regresa al lugar.
     val closeRoute = {
@@ -511,9 +511,9 @@ private fun LiveMap(
         // Tu auto de espaldas en vez de la flecha, si lo pediste y hay uno bajado (si no, la flecha).
         val marker = if (look.car) rememberRearMarker(d, d.cars.pkg(d.prefs.carModel)) else null
         val nativeBearing = when {
-            look.tilted || look.orientation == MapOrientation.HEADING -> d.trip.bearing.toDouble()
+            look.tilted || look.orientation == MapOrientation.HEADING -> (d.trip.bearing ?: 0f).toDouble()
             look.orientation == MapOrientation.NORTH_UP -> 0.0
-            camera.driving -> d.trip.bearing.toDouble()
+            camera.driving -> (d.trip.bearing ?: 0f).toDouble()
             else -> 0.0
         }
         val nativeZoom = fixedZoom?.toDouble() ?: look.zoom.level?.toDouble() ?: camera.nativeZoomLevel ?: when {
@@ -538,7 +538,7 @@ private fun LiveMap(
                 showPosition = true,
                 followPosition = camera.centered,
                 vehicleBitmap = marker?.asAndroidBitmap(),
-                vehicleBearing = d.trip.bearing.toDouble(),
+                vehicleBearing = (d.trip.bearing ?: 0f).toDouble(),
                 interactive = true,
                 onCameraChanged = { latitude, longitude, zoom, bearing, tilt ->
                     camera.syncNativeCamera(
@@ -572,7 +572,7 @@ private fun LiveMap(
             // El límite de la calle, arriba de lo demás (si cabe).
             if (tall) SpeedLimitSign(d, if (bigSign) LIMIT_SIGN else LIMIT_SIGN_SMALL)
             if (!centered || (look.tilted && !camera.following)) {
-                IconButton(Icons.recenter, { recenterMap(camera, look, d.trip.bearing) }, size = 44.dp, background = c.surface.copy(alpha = 0.9f), color = c.accent)
+                IconButton(Icons.recenter, { recenterMap(camera, look, d.trip.bearing ?: 0f) }, size = 44.dp, background = c.surface.copy(alpha = 0.9f), color = c.accent)
             }
             if (!streetUnder) camera.street?.let { MapPill(Icons.location, it, c.text) }
             // En línea con la fecha de la pantalla atrás no baja nada (HTTPS falla): se dice eso, aunque el mapa sea chico.
@@ -639,6 +639,13 @@ internal fun MapBackdrop(d: Dependencies, focus: Rect?, covered: Boolean, guide:
         } else focus
         val mapLatitude = if (onRoute) s.lat else position.latitude
         val mapLongitude = if (onRoute) s.lon else position.longitude
+        val nativeZoom = camera.nativeZoomLevel ?: look.zoom.level?.toDouble() ?: 16.0
+        val nativeBearing = when {
+            guiding -> youBearing(d, session, s).toDouble()
+            look.tilted || look.orientation == MapOrientation.HEADING -> (d.trip.bearing ?: 0f).toDouble()
+            look.orientation == MapOrientation.NORTH_UP -> 0.0
+            else -> 0.0
+        }
         if (look.provider == MapProvider.VERSATILES) {
             VersaTilesMapSurface(
                 latitude = mapLatitude,
@@ -652,7 +659,7 @@ internal fun MapBackdrop(d: Dependencies, focus: Rect?, covered: Boolean, guide:
                 showPosition = true,
                 followPosition = camera.centered,
                 vehicleBitmap = marker?.asAndroidBitmap(),
-                vehicleBearing = d.trip.bearing.toDouble(),
+                vehicleBearing = (d.trip.bearing ?: 0f).toDouble(),
                 interactive = false,
             )
         } else {
