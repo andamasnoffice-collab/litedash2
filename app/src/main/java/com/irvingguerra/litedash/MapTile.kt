@@ -112,6 +112,7 @@ import com.irvingguerra.litedash.feature.map.StreetsGap
 import com.irvingguerra.litedash.feature.map.TileStore
 import com.irvingguerra.litedash.feature.map.VectorTiles
 import com.irvingguerra.litedash.feature.map.VersaTilesMapSurface
+import com.irvingguerra.litedash.feature.map.VersaTilesOfflineStore
 import com.irvingguerra.litedash.feature.map.rememberFreeMapCamera
 import com.irvingguerra.litedash.feature.map.rememberMapCamera
 import com.irvingguerra.litedash.feature.map.tilePx
@@ -528,11 +529,12 @@ private fun LiveMap(
         // Con la tarjeta de un lugar abajo a la izquierda, lo de aquí estorba (al cerrarla vuelve a ti).
         if (!overlay) return@BoxWithConstraints
         // Abajo a la izquierda (a la derecha van los créditos): centrar si lo moviste, la calle y si es en línea o bajado.
-        val offline = MapPacks.get(context).covers(position.latitude, position.longitude) || OfflineMaps.get(context).covers(position.latitude, position.longitude)
+        val offline = look.provider == MapProvider.OPENMAPS &&
+            (MapPacks.get(context).covers(position.latitude, position.longitude) || OfflineMaps.get(context).covers(position.latitude, position.longitude))
         // Angosto, los créditos ocupan dos renglones a lo ancho: lo de la izquierda va arriba de ellos y sin el estado.
         val narrow = maxWidth < NARROW_MAP
         val tall = maxHeight >= STATUS_HEIGHT
-        val showStatus = tall && !narrow
+        val showStatus = tall && !narrow && look.provider == MapProvider.OPENMAPS
         val bigSign = maxHeight >= BIG_SIGN_HEIGHT
         Column(
             Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, bottom = if (narrow) 44.dp else 8.dp).widthIn(max = if (narrow) maxWidth else maxWidth * 0.55f),
@@ -546,9 +548,9 @@ private fun LiveMap(
             }
             if (!streetUnder) camera.street?.let { MapPill(Icons.location, it, c.text) }
             // En línea con la fecha de la pantalla atrás no baja nada (HTTPS falla): se dice eso, aunque el mapa sea chico.
-            val clockWrong = !offline && Https.clockLooksWrong()
-            // Un mapa bajado que se ve sin sus calles (se usan las de las zonas o de internet): se dice y, si se puede, se bajan.
-            val gap = MapPacks.get(context).streetsGapAt(position.latitude, position.longitude)
+            val clockWrong = look.provider == MapProvider.OPENMAPS && !offline && Https.clockLooksWrong()
+            // OpenMaps street-pack gaps belong only to its own tile pipeline.
+            val gap = if (look.provider == MapProvider.OPENMAPS) MapPacks.get(context).streetsGapAt(position.latitude, position.longitude) else null
             if (clockWrong) MapPill(Icons.warning, stringResource(R.string.clock_wrong), c.warning, maxLines = 3)
             else if (gap != null && tall) StreetsGapNote(MapPacks.get(context), gap.first, gap.second, pill = true)
             else if (showStatus) {
@@ -1074,6 +1076,11 @@ private fun Color.rgb() = toArgb() and 0xFFFFFF
  */
 @Composable
 private fun OfflineSection(d: Dependencies) {
+    val look = rememberMapLook(d)
+    if (look.provider == MapProvider.VERSATILES) {
+        VersaTilesOfflineSection(d)
+        return
+    }
     val c = LocalColors.current
     Label(stringResource(R.string.map_offline), Typography.label, c.textMuted)
     val context = LocalContext.current
@@ -1164,6 +1171,112 @@ private fun OfflineSection(d: Dependencies) {
         Label(stringResource(R.string.map_offline_waiting), Typography.small, c.textMuted)
     } else {
         OfflinePicker(offline, position.latitude, position.longitude, km, selected) { selectedId = null }
+    }
+}
+
+/**
+ * Offline manager dedicated to VersaTiles. It never reads or mutates OpenMaps packs/regions.
+ * The first version downloads a bounded region around the current GPS position and exposes
+ * pause/resume/delete for regions in MapLibre's persistent offline database.
+ */
+@Composable
+private fun VersaTilesOfflineSection(d: Dependencies) {
+    val c = LocalColors.current
+    val context = LocalContext.current
+    val store = remember(context) { VersaTilesOfflineStore(context) }
+    val position = d.trip.position
+    var regions by remember { mutableStateOf<List<VersaTilesOfflineStore.RegionInfo>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var downloading by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf<VersaTilesOfflineStore.Progress?>(null) }
+    var radiusKm by rememberSaveable { mutableIntStateOf(10) }
+
+    fun refresh() {
+        loading = true
+        store.listRegions(
+            onResult = { regions = it; loading = false },
+            onFailure = { error = it; loading = false },
+        )
+    }
+    LaunchedEffect(store) { refresh() }
+
+    Label("VersaTiles · peta offline", Typography.label, c.textMuted)
+    Label("Data offline VersaTiles disimpan terpisah dari unduhan OpenMaps.", Typography.small, c.textMuted)
+    if (position == null) {
+        Label("Menunggu posisi GPS untuk menentukan wilayah unduhan.", Typography.small, c.textMuted)
+    } else {
+        Label("Radius unduhan", Typography.label, c.textMuted)
+        Segmented(
+            listOf(5 to "5 km", 10 to "10 km", 20 to "20 km", 40 to "40 km"),
+            radiusKm,
+            { radiusKm = it },
+        )
+        Button(
+            if (downloading) "Mengunduh wilayah…" else "Unduh sekitar lokasi GPS",
+            {
+                val lat = position.latitude
+                val lon = position.longitude
+                val latDelta = radiusKm / 111.0
+                val lonScale = kotlin.math.cos(Math.toRadians(lat)).coerceAtLeast(0.15)
+                val lonDelta = radiusKm / (111.0 * lonScale)
+                downloading = true
+                error = null
+                progress = null
+                store.createRegion(
+                    name = "VersaTiles ${radiusKm} km · ${"%.4f".format(Locale.US, lat)}, ${"%.4f".format(Locale.US, lon)}",
+                    north = (lat + latDelta).coerceAtMost(85.0),
+                    east = (lon + lonDelta).coerceAtMost(180.0),
+                    south = (lat - latDelta).coerceAtLeast(-85.0),
+                    west = (lon - lonDelta).coerceAtLeast(-180.0),
+                    minZoom = 5.0,
+                    maxZoom = 16.0,
+                    onCreated = { refresh() },
+                    onProgress = { progress = it; if (it.isComplete) { downloading = false; refresh() } },
+                    onFailure = { error = it; downloading = false },
+                )
+            },
+            primary = true,
+            enabled = !downloading && position != null,
+        )
+    }
+    if (downloading) {
+        val p = progress
+        if (p != null && p.requiredResources > 0) {
+            val fraction = p.fraction
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(c.surfaceHigh)) {
+                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(c.accent))
+            }
+            Label("Unduhan: ${p.completedResources}/${p.requiredResources} · ${Formatter.formatShortFileSize(context, p.completedBytes)}", Typography.small, c.textMuted)
+        } else {
+            Label("Menyiapkan unduhan VersaTiles…", Typography.small, c.textMuted)
+        }
+    }
+    error?.let { Label(it, Typography.small, c.warning) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Label("Wilayah tersimpan (${regions.size})", Typography.label, c.text)
+        Button("Muat ulang", { refresh() }, enabled = !loading)
+    }
+    if (loading) Label("Memuat daftar wilayah…", Typography.small, c.textMuted)
+    if (!loading && regions.isEmpty()) Label("Belum ada wilayah VersaTiles yang diunduh.", Typography.small, c.textMuted)
+    regions.forEach { region ->
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.inner)).background(c.surfaceHigh).padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Label(region.name, Typography.body, c.text)
+            val status = if (region.isComplete) "Selesai" else "${region.completedResources}/${region.requiredResources} resource"
+            Label("$status · ${Formatter.formatShortFileSize(context, region.completedBytes)} · ${if (region.isActive) "Aktif" else "Dijeda"}", Typography.small, c.textMuted)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(if (region.isActive) "Jeda" else "Lanjutkan", {
+                    if (region.isActive) store.pause(region.id) { error = it } else store.resume(region.id) { error = it }
+                    refresh()
+                })
+                Button("Hapus", {
+                    store.delete(region.id, onDeleted = { refresh() }, onFailure = { error = it })
+                })
+            }
+        }
     }
 }
 
