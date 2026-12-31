@@ -381,6 +381,7 @@ fun MapExpanded(
                 LiveMap(
                     d, if (route != null) look.copy(orientation = MapOrientation.NORTH) else look, Modifier.fillMaxSize(), tileId,
                     camera = camera, pin = selected?.let { it.lat to it.lon },
+                    cameraTarget = fit?.let { it.lat to it.lon },
                     overlay = selected == null,
                     onLongPress = { lat, lon -> pick(pointHit(null, lat, lon)) },
                     route = route?.points, fixedZoom = fit?.zoom, focus = clear,
@@ -481,6 +482,7 @@ private fun LiveMap(
     d: Dependencies, look: MapLook, modifier: Modifier, tileId: String? = null, ownCamera: Boolean = false, onTap: (() -> Unit)? = null,
     camera: MapCamera = sharedMapCamera(tileId?.takeUnless { ownCamera }),
     pin: Pair<Double, Double>? = null,
+    cameraTarget: Pair<Double, Double>? = null,
     overlay: Boolean = true,
     onLongPress: ((Double, Double) -> Unit)? = null,
     route: IntArray? = null,
@@ -512,8 +514,8 @@ private fun LiveMap(
             VersaTilesMapSurface(
                 latitude = position.latitude,
                 longitude = position.longitude,
-                cameraLatitude = pin?.first ?: position.latitude,
-                cameraLongitude = pin?.second ?: position.longitude,
+                cameraLatitude = cameraTarget?.first ?: pin?.first ?: position.latitude,
+                cameraLongitude = cameraTarget?.second ?: pin?.second ?: position.longitude,
                 destination = pin,
                 zoom = (fixedZoom ?: look.zoom.level ?: 16).toDouble(),
                 bearing = camera.turn.toDouble(),
