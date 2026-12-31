@@ -510,6 +510,18 @@ private fun LiveMap(
         val streetUnder = overlay && camera.driving && centered && route == null && pin == null
         // Tu auto de espaldas en vez de la flecha, si lo pediste y hay uno bajado (si no, la flecha).
         val marker = if (look.car) rememberRearMarker(d, d.cars.pkg(d.prefs.carModel)) else null
+        val nativeBearing = when {
+            look.tilted || look.orientation == MapOrientation.HEADING -> d.trip.bearing.toDouble()
+            look.orientation == MapOrientation.NORTH_UP -> 0.0
+            camera.driving -> d.trip.bearing.toDouble()
+            else -> 0.0
+        }
+        val nativeZoom = fixedZoom ?: look.zoom.level ?: when {
+            kmh != null && kmh >= 80f -> 14
+            kmh != null && kmh >= 40f -> 15
+            navigating -> 16
+            else -> 16
+        }
         if (look.provider == MapProvider.VERSATILES) {
             VersaTilesMapSurface(
                 latitude = position.latitude,
@@ -629,8 +641,8 @@ internal fun MapBackdrop(d: Dependencies, focus: Rect?, covered: Boolean, guide:
             VersaTilesMapSurface(
                 latitude = mapLatitude,
                 longitude = mapLongitude,
-                zoom = look.zoom.level?.toDouble() ?: 16.0,
-                bearing = if (guiding) youBearing(d, session, s).toDouble() else camera.turn.toDouble(),
+                zoom = nativeZoom.toDouble(),
+                bearing = nativeBearing,
                 tilt = if (look.tilted || guiding) look.tiltDegrees.toDouble() else 0.0,
                 modifier = Modifier.fillMaxSize(),
                 styleUri = look.versatilesStyleUrl(c.dark),
