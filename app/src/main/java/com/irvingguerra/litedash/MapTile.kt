@@ -111,6 +111,7 @@ import com.irvingguerra.litedash.feature.map.SearchHit
 import com.irvingguerra.litedash.feature.map.StreetsGap
 import com.irvingguerra.litedash.feature.map.TileStore
 import com.irvingguerra.litedash.feature.map.VectorTiles
+import com.irvingguerra.litedash.feature.map.VersaTilesMapSurface
 import com.irvingguerra.litedash.feature.map.rememberFreeMapCamera
 import com.irvingguerra.litedash.feature.map.rememberMapCamera
 import com.irvingguerra.litedash.feature.map.tilePx
@@ -504,12 +505,26 @@ private fun LiveMap(
         val streetUnder = overlay && camera.driving && centered && route == null && pin == null
         // Tu auto de espaldas en vez de la flecha, si lo pediste y hay uno bajado (si no, la flecha).
         val marker = if (look.car) rememberRearMarker(d, d.cars.pkg(d.prefs.carModel)) else null
-        MapCanvas(
-            store, position.latitude, position.longitude, d.trip.bearing, kmh, look, Modifier.fillMaxSize(), camera, navigating,
-            active = active, onTap = onTap, pin = pin, onLongPress = onLongPress, route = route, fixedZoom = fixedZoom, focus = focus,
-            marker = marker, roadMarks = rememberMapCameras(d), crossStreets = rememberCrossStreets(look),
-            underArrow = if (streetUnder) camera.street?.let { { StreetPill(it) } } else null,
-        )
+        if (look.provider == MapProvider.VERSATILES) {
+            VersaTilesMapSurface(
+                latitude = position.latitude,
+                longitude = position.longitude,
+                zoom = (fixedZoom ?: look.zoom.level ?: 16).toDouble(),
+                bearing = camera.turn.toDouble(),
+                tilt = if (look.tilted) look.tiltDegrees.toDouble() else 0.0,
+                modifier = Modifier.fillMaxSize(),
+                routePoints = route,
+                showPosition = true,
+                followPosition = camera.centered,
+            )
+        } else {
+            MapCanvas(
+                store, position.latitude, position.longitude, d.trip.bearing, kmh, look, Modifier.fillMaxSize(), camera, navigating,
+                active = active, onTap = onTap, pin = pin, onLongPress = onLongPress, route = route, fixedZoom = fixedZoom, focus = focus,
+                marker = marker, roadMarks = rememberMapCameras(d), crossStreets = rememberCrossStreets(look),
+                underArrow = if (streetUnder) camera.street?.let { { StreetPill(it) } } else null,
+            )
+        }
         // Con la tarjeta de un lugar abajo a la izquierda, lo de aquí estorba (al cerrarla vuelve a ti).
         if (!overlay) return@BoxWithConstraints
         // Abajo a la izquierda (a la derecha van los créditos): centrar si lo moviste, la calle y si es en línea o bajado.
@@ -592,16 +607,31 @@ internal fun MapBackdrop(d: Dependencies, focus: Rect?, covered: Boolean, guide:
             val bottom = (hole.bottom - cardsH / height).coerceAtLeast(hole.top + hole.height * 0.5f)
             Rect(hole.left, hole.top, hole.right, bottom)
         } else focus
-        MapCanvas(
-            store, if (onRoute) s.lat else position.latitude, if (onRoute) s.lon else position.longitude,
-            if (guiding) youBearing(d, session, s) else d.trip.bearing, kmh, look, Modifier.fillMaxSize(), camera, navigating,
-            active = !LocalHomeCovered.current && !covered, focus = view, interactive = false,
-            navigation = guiding, steadyHeading = !onRoute, turnAhead = onRoute && turnAhead(session.route, s),
-            route = session?.route?.points, routeDone = s?.let { it.point + it.fraction } ?: 0f, marker = marker,
-            roadMarks = rememberMapCameras(d), crossStreets = rememberCrossStreets(look),
-            // De viaje y sin guía, la calle donde vas bajo tu flecha (guiando, la guía ya dice la calle).
-            underArrow = if (session == null && camera.driving) camera.street?.let { { StreetPill(it) } } else null,
-        )
+        val mapLatitude = if (onRoute) s.lat else position.latitude
+        val mapLongitude = if (onRoute) s.lon else position.longitude
+        if (look.provider == MapProvider.VERSATILES) {
+            VersaTilesMapSurface(
+                latitude = mapLatitude,
+                longitude = mapLongitude,
+                zoom = look.zoom.level?.toDouble() ?: 16.0,
+                bearing = if (guiding) youBearing(d, session, s).toDouble() else camera.turn.toDouble(),
+                tilt = if (look.tilted || guiding) look.tiltDegrees.toDouble() else 0.0,
+                modifier = Modifier.fillMaxSize(),
+                routePoints = session?.route?.points,
+                showPosition = true,
+                followPosition = camera.centered,
+            )
+        } else {
+            MapCanvas(
+                store, mapLatitude, mapLongitude,
+                if (guiding) youBearing(d, session, s) else d.trip.bearing, kmh, look, Modifier.fillMaxSize(), camera, navigating,
+                active = !LocalHomeCovered.current && !covered, focus = view, interactive = false,
+                navigation = guiding, steadyHeading = !onRoute, turnAhead = onRoute && turnAhead(session.route, s),
+                route = session?.route?.points, routeDone = s?.let { it.point + it.fraction } ?: 0f, marker = marker,
+                roadMarks = rememberMapCameras(d), crossStreets = rememberCrossStreets(look),
+                underArrow = if (session == null && camera.driving) camera.street?.let { { StreetPill(it) } } else null,
+            )
+        }
         if (!guiding && focus != null) Box(Modifier.offset(maxWidth * hole.left, maxHeight * hole.top).size(maxWidth * hole.width, maxHeight * hole.height)) {
             NextTurn(d, Modifier.align(Alignment.TopStart).padding(12.dp).widthIn(max = 420.dp))
             SpeedLimitSign(d, LIMIT_SIGN_SMALL, Modifier.align(Alignment.BottomStart).padding(12.dp))
