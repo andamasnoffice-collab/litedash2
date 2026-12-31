@@ -1194,6 +1194,7 @@ private fun OfflineSection(d: Dependencies) {
  */
 @Composable
 private fun VersaTilesOfflineSection(d: Dependencies) {
+    val look = rememberMapLook(d)
     val c = LocalColors.current
     val context = LocalContext.current
     val store = remember(context) { VersaTilesOfflineStore(context) }
