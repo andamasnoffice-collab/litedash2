@@ -58,7 +58,7 @@ fun VersaTilesMapSurface(
     interactive: Boolean = true,
     onCameraChanged: ((Double, Double) -> Unit)? = null,
 ) {
-    val latestOnCameraChanged by rememberUpdatedState(onCameraChanged)
+    val latestOnCameraChanged = rememberUpdatedState(onCameraChanged)
     val context = LocalContext.current
     val lifecycleOwner = context.findLifecycleOwner()
     val mapRef = remember { mutableStateOf<MapLibreMap?>(null) }
@@ -87,7 +87,7 @@ fun VersaTilesMapSurface(
                 map.addOnCameraIdleListener {
                     if (interactive) {
                         val target = map.cameraPosition.target
-                        latestOnCameraChanged?.invoke(target.latitude, target.longitude)
+                        latestOnCameraChanged.value?.invoke(target.latitude, target.longitude)
                     }
                 }
                 map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
