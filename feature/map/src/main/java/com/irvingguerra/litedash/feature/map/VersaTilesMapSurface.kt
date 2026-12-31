@@ -72,7 +72,7 @@ fun VersaTilesMapSurface(
     val latest = remember(routeGeoJson, positionGeoJson) {
         OverlayPayload(routeGeoJson, positionGeoJson)
     }
-    val latestOverlay by rememberUpdatedState(latest)
+    val latestOverlay = rememberUpdatedState(latest)
     val mapView = remember(context) {
         MapLibre.getInstance(context.applicationContext)
         MapView(context).apply {
@@ -91,7 +91,7 @@ fun VersaTilesMapSurface(
                 }
                 map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
                     installOverlayLayers(style)
-                    applyOverlays(style, latestOverlay)
+                    applyOverlays(style, latestOverlay.value)
                     map.cameraPosition = camera(latitude, longitude, zoom, bearing, tilt)
                     cameraKey.value = cameraSignature(latitude, longitude, zoom, bearing, tilt) + "|true"
                 }
