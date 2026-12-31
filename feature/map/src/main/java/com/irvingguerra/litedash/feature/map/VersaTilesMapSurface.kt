@@ -182,7 +182,7 @@ fun VersaTilesMapSurface(
             val key = cameraSignature(effectiveCameraLatitude, effectiveCameraLongitude, zoom, bearing, tilt) + "|" + followPosition
             // MapLibre owns gestures. Only follow/recenter changes from LiteDash may move it again.
             if (cameraKey.value != key) {
-                if (followPosition) map.cameraPosition = camera(cameraLatitude, cameraLongitude, zoom, bearing, tilt)
+                if (followPosition) map.cameraPosition = camera(effectiveCameraLatitude, effectiveCameraLongitude, zoom, bearing, tilt)
                 cameraKey.value = key
             }
             if (appliedStyle.value != styleUri) {
@@ -194,7 +194,7 @@ fun VersaTilesMapSurface(
                     installVersaTiles3dBuildings(style)
                     applyOverlays(style, latestOverlay.value)
                     styleReady.value = true
-                    if (followPosition) map.cameraPosition = camera(cameraLatitude, cameraLongitude, zoom, bearing, tilt)
+                    if (followPosition) map.cameraPosition = camera(effectiveCameraLatitude, effectiveCameraLongitude, zoom, bearing, tilt)
                 }
             }
         },
