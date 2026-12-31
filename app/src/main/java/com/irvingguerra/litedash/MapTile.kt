@@ -526,17 +526,17 @@ private fun LiveMap(
             VersaTilesMapSurface(
                 latitude = position.latitude,
                 longitude = position.longitude,
-                cameraLatitude = cameraTarget?.first ?: pin?.first ?: position.latitude,
-                cameraLongitude = cameraTarget?.second ?: pin?.second ?: position.longitude,
+                cameraLatitude = camera.nativeLatitude ?: cameraTarget?.first ?: pin?.first ?: position.latitude,
+                cameraLongitude = camera.nativeLongitude ?: cameraTarget?.second ?: pin?.second ?: position.longitude,
                 destination = pin,
-                zoom = (fixedZoom ?: look.zoom.level ?: 16).toDouble(),
+                zoom = fixedZoom?.toDouble() ?: camera.nativeZoomLevel ?: (look.zoom.level ?: 16).toDouble(),
                 bearing = camera.turn.toDouble(),
-                tilt = if (look.tilted) look.tiltDegrees.toDouble() else 0.0,
+                tilt = camera.nativeTiltDegrees ?: if (look.tilted) look.tiltDegrees.toDouble() else 0.0,
                 modifier = Modifier.fillMaxSize(),
                 styleUri = look.versatilesStyleUrl(c.dark),
                 routePoints = route,
                 showPosition = true,
-                followPosition = camera.centered,
+                followPosition = camera.centered && camera.following,
                 vehicleBitmap = marker?.asAndroidBitmap(),
                 vehicleBearing = (d.trip.bearing ?: 0f).toDouble(),
                 speedKmh = kmh,
@@ -1010,7 +1010,7 @@ private fun recenterMap(camera: MapCamera, look: MapLook, tripBearing: Float) {
             camera.driving -> tripBearing
             else -> 0f
         }
-        camera.recenterImmediately(bearing)
+        camera.recenterPositionOnly()
     } else {
         camera.recenter()
     }
