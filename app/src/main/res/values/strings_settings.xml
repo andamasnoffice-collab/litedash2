@@ -35,4 +35,11 @@
         <item quantity="other">Ver todos los idiomas (%d)</item>
     </plurals>
     <string name="language_show_less">Ver menos</string>
+    <string name="cameras">Kamera</string>
+    <string name="camera_help">Lihat kamera head unit secara langsung. Tidak ada video yang direkam atau disimpan.</string>
+    <string name="camera_allow">Izinkan kamera</string>
+    <string name="camera_none">Head unit ini tidak menampilkan kamera kepada aplikasi Android.</string>
+    <string name="camera_n">Kamera %1$d</string>
+    <string name="camera_turn">Putar</string>
+    <string name="camera_failed">Kamera tidak dapat dibuka. Mungkin sedang digunakan aplikasi lain atau tidak ada sinyal.</string>
 </resources>
