@@ -102,7 +102,9 @@ fun VersaTilesMapSurface(
     val shownBearing = smoothed.bearing?.toDouble() ?: bearing
     val autoFollowAfterIdle = remember { mutableStateOf(false) }
     val resumeFollowPending = remember { mutableStateOf(false) }
-    val shouldFollowPosition = followPosition || autoFollowAfterIdle.value
+    val userGestureActive = remember { mutableStateOf(false) }
+    // Stop GPS recentering as soon as a native gesture starts, not only after its idle callback.
+    val shouldFollowPosition = (followPosition && !userGestureActive.value) || autoFollowAfterIdle.value
     val effectiveCameraLatitude = if (shouldFollowPosition) shownLatitude else cameraLatitude
     val effectiveCameraLongitude = if (shouldFollowPosition) shownLongitude else cameraLongitude
     val context = LocalContext.current
@@ -110,7 +112,6 @@ fun VersaTilesMapSurface(
     val mapRef = remember { mutableStateOf<MapLibreMap?>(null) }
     val appliedStyle = remember { mutableStateOf(styleUri) }
     val styleReady = remember { mutableStateOf(false) }
-    val userGestureActive = remember { mutableStateOf(false) }
     val cameraKey = remember { mutableStateOf<String?>(null) }
 
     // Serialize route geometry only when the route changes, not on each GPS update.
