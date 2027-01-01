@@ -90,6 +90,8 @@ import com.irvingguerra.litedash.feature.map.MapLook
 import com.irvingguerra.litedash.feature.map.MapOrientation
 import com.irvingguerra.litedash.feature.map.MapPacks
 import com.irvingguerra.litedash.feature.map.MapZoom
+import com.irvingguerra.litedash.feature.map.VersaTilesMapSurface
+import com.irvingguerra.litedash.feature.map.versatilesStyleUrl
 import com.irvingguerra.litedash.feature.map.PackError
 import com.irvingguerra.litedash.feature.map.ROUTE_BLUE
 import com.irvingguerra.litedash.feature.map.Route
@@ -320,15 +322,50 @@ private fun ArrowView(
         val onRoute = s != null && !s.offRoute
         // «Tu posición: Tu auto» también guiando (#78): tu auto de espaldas en vez de la flecha (en «Ver ruta», la flecha).
         val marker = if (look.car) rememberRearMarker(d, d.cars.pkg(d.prefs.carModel)) else null
-        MapCanvas(
-            store, if (onRoute) s.lat else position.latitude, if (onRoute) s.lon else position.longitude,
-            youBearing(d, session, s), kmh, look, Modifier.fillMaxSize(), camera, steadyHeading = !onRoute,
-            fixedZoom = fit?.whole, interactive = interactive && !session.overview, navigation = true,
-            active = active, onTap = onTap,
-            turnAhead = onRoute && turnAhead(session.route, s),
-            route = session.route.points, routeDone = s?.let { it.point + it.fraction } ?: 0f,
-            focus = view, marker = marker, roadMarks = rememberMapCameras(d), crossStreets = rememberCrossStreets(look),
-        )
+        val mapLatitude = if (onRoute) s.lat else position.latitude
+        val mapLongitude = if (onRoute) s.lon else position.longitude
+        val mapBearing = youBearing(d, session, s) ?: 0f
+        if (look.provider == com.irvingguerra.litedash.feature.map.MapProvider.VERSATILES) {
+            val speedZoom = when {
+                kmh != null && kmh >= 80f -> 14.0
+                kmh != null && kmh >= 40f -> 15.0
+                else -> 16.0
+            }
+            val follow = active && camera.following && !session.overview
+            val nativeZoom = fit?.whole?.toDouble()
+                ?: if (follow) speedZoom - look.guideZoom.drop
+                else camera.nativeZoomLevel ?: look.zoom.level?.toDouble() ?: speedZoom
+            VersaTilesMapSurface(
+                latitude = mapLatitude,
+                longitude = mapLongitude,
+                zoom = nativeZoom,
+                bearing = if (session.overview) 0.0 else mapBearing.toDouble(),
+                tilt = if (session.overview) 0.0 else look.tiltDegrees.toDouble(),
+                modifier = Modifier.fillMaxSize(),
+                styleUri = look.versatilesStyleUrl(c.dark),
+                routePoints = session.route.points,
+                showPosition = true,
+                followPosition = follow,
+                vehicleBitmap = marker?.asAndroidBitmap(),
+                vehicleBearing = mapBearing.toDouble(),
+                speedKmh = kmh,
+                steadyHeading = !onRoute,
+                interactive = interactive && !session.overview,
+                onCameraChanged = { latitude, longitude, zoom, bearing, tilt ->
+                    camera.syncNativeCamera(latitude, longitude, position.latitude, position.longitude, zoom, bearing, tilt)
+                },
+            )
+        } else {
+            MapCanvas(
+                store, mapLatitude, mapLongitude,
+                mapBearing, kmh, look, Modifier.fillMaxSize(), camera, steadyHeading = !onRoute,
+                fixedZoom = fit?.whole, interactive = interactive && !session.overview, navigation = true,
+                active = active, onTap = onTap,
+                turnAhead = onRoute && turnAhead(session.route, s),
+                route = session.route.points, routeDone = s?.let { it.point + it.fraction } ?: 0f,
+                focus = view, marker = marker, roadMarks = rememberMapCameras(d), crossStreets = rememberCrossStreets(look),
+            )
+        }
     }
 }
 
