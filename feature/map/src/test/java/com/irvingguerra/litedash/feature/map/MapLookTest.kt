@@ -105,7 +105,7 @@ class MapLookTest {
     fun issue70_guideZoomIsSavedAndReadBack() {
         assertEquals("", MapLook(guideZoom = GuideZoom.AUTO).encode())
         assertEquals("guide=far", MapLook(guideZoom = GuideZoom.FAR).encode())
-        assertEquals("guide=auto", MapLook(guideZoom = GuideZoom.AUTO).encode().ifEmpty { "guide=auto" })
+        assertEquals(GuideZoom.AUTO, MapLook.parse("guide=auto").guideZoom)
         assertEquals(GuideZoom.MID, MapLook.parse("you=car;guide=mid").guideZoom)
         assertEquals(GuideZoom.AUTO, MapLook.parse("guide=raro").guideZoom)
         assertEquals(GuideZoom.AUTO, MapLook.parse("").guideZoom)
