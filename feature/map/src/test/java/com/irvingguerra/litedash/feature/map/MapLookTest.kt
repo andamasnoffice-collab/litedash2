@@ -91,11 +91,24 @@ class MapLookTest {
 
     /** #70: «Zoom al guiar» se guarda y se lee; Cerca (lo de siempre) no se escribe. */
     @Test
+    fun guidedNativeZoomUsesSpeedAndNearMediumFarDistance() {
+        assertEquals(18.0, guidedZoomLevel(0f, GuideZoom.AUTO), 0.0)
+        assertEquals(16.5, guidedZoomLevel(25f, GuideZoom.AUTO), 0.0)
+        assertEquals(15.0, guidedZoomLevel(45f, GuideZoom.AUTO), 0.0)
+        assertEquals(18.0, guidedZoomLevel(null, GuideZoom.AUTO), 0.0)
+        assertEquals(18.0, guidedZoomLevel(90f, GuideZoom.NEAR), 0.0)
+        assertEquals(17.0, guidedZoomLevel(0f, GuideZoom.MID), 0.0)
+        assertEquals(16.0, guidedZoomLevel(90f, GuideZoom.FAR), 0.0)
+    }
+
+    @Test
     fun issue70_guideZoomIsSavedAndReadBack() {
-        assertEquals("", MapLook(guideZoom = GuideZoom.NEAR).encode())
+        assertEquals("", MapLook(guideZoom = GuideZoom.AUTO).encode())
         assertEquals("guide=far", MapLook(guideZoom = GuideZoom.FAR).encode())
+        assertEquals(GuideZoom.AUTO, MapLook.parse("guide=auto").guideZoom)
         assertEquals(GuideZoom.MID, MapLook.parse("you=car;guide=mid").guideZoom)
-        assertEquals(GuideZoom.NEAR, MapLook.parse("guide=raro").guideZoom)
+        assertEquals(GuideZoom.AUTO, MapLook.parse("guide=raro").guideZoom)
+        assertEquals(GuideZoom.AUTO, MapLook.parse("").guideZoom)
     }
 
     @Test

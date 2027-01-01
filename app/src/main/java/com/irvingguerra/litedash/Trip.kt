@@ -137,7 +137,7 @@ internal fun LocationManager.newestLastKnown(providers: List<String>): Location?
  * con la pantalla en otra app ni en segundo plano. Con solo la ubicación aproximada (o en pantallas
  * sin antena GPS) usa la red: mueve el punto del mapa, pero no da velocidad ni rumbo ni suma al viaje.
  */
-class TripRepository(private val context: Context, private val bus: VehicleBus) {
+class TripRepository(private val context: Context, private val bus: VehicleBus, val sessionStartedAt: Long = System.currentTimeMillis()) {
     /** km/h del GPS; null = sin señal todavía. Las piezas leen la velocidad del bus (el OBD gana). */
     private var speedKmh: Float? = null
     var bearing by mutableStateOf<Float?>(null)
@@ -607,27 +607,26 @@ fun TripTile(d: Dependencies, time: Boolean = true, average: Boolean = true, hea
             // La distancia del tamaño que quepa (en un widget chico no se corta; en uno grande luce).
             val distanceSize = fitFont(stats.distance, width * 0.75f, height, if (tall) 0.3f else 0.5f, min = 24f, max = if (tall) 72f else 40f, extraChars = 1.5f)
             if (!tall) {
-                // Una fila: la distancia y, a un lado, tiempo, promedio y rumbo en chico.
-                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                // Ukuran ringkas memprioritaskan Trip Sesi sejak headunit/LiteDash mulai hidup.
+                val sessionNow by produceState(System.currentTimeMillis(), trip) {
+                    while (true) {
+                        delay(1_000L)
+                        value = System.currentTimeMillis()
+                    }
+                }
+                val sessionElapsed = ((sessionNow - trip.sessionStartedAt).coerceAtLeast(0L) / 1_000L)
+                val sessionClock = String.format(currentLocale(), "%02d:%02d:%02d", sessionElapsed / 3_600L, (sessionElapsed / 60L) % 60L, sessionElapsed % 60L)
+                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BigValue(stats.distance, stats.unit, distanceSize.toInt())
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        val line = if (shownTime != null && shownHeading != null) stringResource(R.string.two_parts, shownTime, shownHeading) else shownTime ?: shownHeading ?: ""
-                        if (line.isNotEmpty()) Label(line, Typography.body, maxLines = 1)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Label("TRIP SESI", Typography.label, c.textMuted, maxLines = 1)
+                        Label(sessionClock, Typography.subtitle, c.text, maxLines = 1)
                         if (shownAverage != null) Label(shownAverage, Typography.small, c.textMuted, maxLines = 1)
-                        if (shownStart != null) Label(stringResource(R.string.trip_started_at, shownStart), Typography.small, c.textMuted, maxLines = 1)
+                        if (shownHeading != null) Label(shownHeading, Typography.small, c.textMuted, maxLines = 1)
                         if (shownService != null) Label(
                             if (shownService.due) stringResource(R.string.service_distance_due) else stringResource(R.string.engine_service_left, shownService.distance),
                             Typography.small, if (shownService.due) c.danger else c.textMuted, maxLines = 1,
                         )
-                        maintenance.forEach { Label(it, Typography.small, c.textMuted, maxLines = 1) }
-                        if (todayTrips != null) {
-                            val dailyDistance = distanceText(dailyMeters.toDouble(), miles) + " " + distanceUnit(miles)
-                            val dailySpeed = speedText(dailyAverage.toFloat(), miles) + " " + speedUnit(miles)
-                            Label(stringResource(R.string.trip_today_summary, dailyDistance, todayTrips.size, dailySpeed), Typography.small, c.textMuted, maxLines = 2)
-                            todayTrips.takeLast(3).asReversed().forEach { item ->
-                                Label(stringResource(R.string.trip_today_item, tripClock(item.start), tripClock(item.end), distanceText(item.meters.toDouble(), miles) + " " + distanceUnit(miles), speedText(if (item.movingMs > 0) (item.meters.toDouble() / item.movingMs * 3_600.0).toFloat() else 0f, miles) + " " + speedUnit(miles)), Typography.small, c.textMuted, maxLines = 1)
-                            }
-                        }
                     }
                 }
             } else {

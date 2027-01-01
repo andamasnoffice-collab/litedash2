@@ -208,7 +208,7 @@ internal fun MediaTile(
         }
         if (tinted && !LocalPlainCard.current) song?.let { ArtworkTint(it) }
         // Con piel de vidrio y carátula, la carátula llena la tarjeta ([CoverBleed]); en los chicos, en su cuadro.
-        val bleed = song?.takeIf { artwork && it.artwork != null && LocalCardLook.current.style.see && !LocalPlainCard.current }
+        val bleed = song?.takeIf { belowArtwork == null && artwork && it.artwork != null && LocalCardLook.current.style.see && !LocalPlainCard.current }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             if (bleed != null && bleedFits(maxWidth, maxHeight)) return@BoxWithConstraints CoverBleed(bleed, label, skip, text, controls)
             BoxWithConstraints(Modifier.fillMaxSize().padding(TilePadding)) {

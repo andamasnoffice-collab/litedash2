@@ -93,6 +93,7 @@ import com.irvingguerra.litedash.feature.map.IndexState
 import com.irvingguerra.litedash.feature.map.MapCamera
 import com.irvingguerra.litedash.feature.map.MapCanvas
 import com.irvingguerra.litedash.feature.map.GuideZoom
+import com.irvingguerra.litedash.feature.map.guidedZoomLevel
 import com.irvingguerra.litedash.feature.map.MapLook
 import com.irvingguerra.litedash.feature.map.MapOrientation
 import com.irvingguerra.litedash.feature.map.MapPalettes
@@ -529,7 +530,10 @@ private fun LiveMap(
                 cameraLatitude = cameraTarget?.first ?: pin?.first ?: position.latitude,
                 cameraLongitude = cameraTarget?.second ?: pin?.second ?: position.longitude,
                 destination = pin,
-                zoom = (fixedZoom ?: look.zoom.level ?: 16).toDouble(),
+                // Keep route-fit and manually chosen zoom fixed. While guiding, apply the
+                // same Near / Medium / Far distance offset used by the OpenMaps renderer.
+                zoom = fixedZoom?.toDouble() ?: if (navigating) guidedZoomLevel(kmh, look.guideZoom)
+                    else look.zoom.level?.toDouble() ?: guidedZoomLevel(kmh, GuideZoom.NEAR),
                 bearing = camera.turn.toDouble(),
                 tilt = if (look.tilted) look.tiltDegrees.toDouble() else 0.0,
                 modifier = Modifier.fillMaxSize(),
@@ -641,7 +645,8 @@ internal fun MapBackdrop(d: Dependencies, focus: Rect?, covered: Boolean, guide:
         } else focus
         val mapLatitude = if (onRoute) s.lat else position.latitude
         val mapLongitude = if (onRoute) s.lon else position.longitude
-        val nativeZoom = camera.nativeZoomLevel ?: look.zoom.level?.toDouble() ?: 16.0
+        val nativeZoom = if (guiding) guidedZoomLevel(kmh, look.guideZoom)
+            else camera.nativeZoomLevel ?: look.zoom.level?.toDouble() ?: 16.0
         val nativeBearing = when {
             guiding -> (youBearing(d, session, s) ?: (d.trip.bearing ?: 0f)).toDouble()
             look.tilted || look.orientation == MapOrientation.HEADING -> (d.trip.bearing ?: 0f).toDouble()
@@ -1098,7 +1103,9 @@ private fun MapLookOptions(look: MapLook, guideCarView: Boolean, set: (MapLook) 
     Label(stringResource(R.string.map_guide_zoom), Typography.label, c.textMuted)
     Segmented(
         listOf(
-            GuideZoom.NEAR to stringResource(R.string.map_zoom_near), GuideZoom.MID to stringResource(R.string.map_zoom_mid),
+            GuideZoom.AUTO to stringResource(R.string.map_zoom_auto),
+            GuideZoom.NEAR to stringResource(R.string.map_zoom_near),
+            GuideZoom.MID to stringResource(R.string.map_zoom_mid),
             GuideZoom.FAR to stringResource(R.string.map_zoom_far),
         ),
         look.guideZoom, { set(look.copy(guideZoom = it)) },

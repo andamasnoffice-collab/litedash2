@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -87,9 +88,13 @@ import com.irvingguerra.litedash.feature.map.ManeuverType
 import com.irvingguerra.litedash.feature.map.MapCamera
 import com.irvingguerra.litedash.feature.map.MapCanvas
 import com.irvingguerra.litedash.feature.map.MapLook
+import com.irvingguerra.litedash.feature.map.GuideZoom
+import com.irvingguerra.litedash.feature.map.guidedZoomLevel
 import com.irvingguerra.litedash.feature.map.MapOrientation
 import com.irvingguerra.litedash.feature.map.MapPacks
 import com.irvingguerra.litedash.feature.map.MapZoom
+import com.irvingguerra.litedash.feature.map.VersaTilesMapSurface
+import com.irvingguerra.litedash.feature.map.versatilesStyleUrl
 import com.irvingguerra.litedash.feature.map.PackError
 import com.irvingguerra.litedash.feature.map.ROUTE_BLUE
 import com.irvingguerra.litedash.feature.map.Route
@@ -320,15 +325,46 @@ private fun ArrowView(
         val onRoute = s != null && !s.offRoute
         // «Tu posición: Tu auto» también guiando (#78): tu auto de espaldas en vez de la flecha (en «Ver ruta», la flecha).
         val marker = if (look.car) rememberRearMarker(d, d.cars.pkg(d.prefs.carModel)) else null
-        MapCanvas(
-            store, if (onRoute) s.lat else position.latitude, if (onRoute) s.lon else position.longitude,
-            youBearing(d, session, s), kmh, look, Modifier.fillMaxSize(), camera, steadyHeading = !onRoute,
-            fixedZoom = fit?.whole, interactive = interactive && !session.overview, navigation = true,
-            active = active, onTap = onTap,
-            turnAhead = onRoute && turnAhead(session.route, s),
-            route = session.route.points, routeDone = s?.let { it.point + it.fraction } ?: 0f,
-            focus = view, marker = marker, roadMarks = rememberMapCameras(d), crossStreets = rememberCrossStreets(look),
-        )
+        val mapLatitude = if (onRoute) s.lat else position.latitude
+        val mapLongitude = if (onRoute) s.lon else position.longitude
+        val mapBearing = youBearing(d, session, s) ?: 0f
+        if (look.provider == com.irvingguerra.litedash.feature.map.MapProvider.VERSATILES) {
+            val follow = active && camera.following && !session.overview
+            val speedZoom = guidedZoomLevel(kmh, look.guideZoom)
+            // Keep the configured guide zoom ready even while the user temporarily drags;
+            // VersaTiles applies it again when its five-second auto-follow resumes.
+            val nativeZoom = fit?.whole?.toDouble() ?: speedZoom
+            VersaTilesMapSurface(
+                latitude = mapLatitude,
+                longitude = mapLongitude,
+                zoom = nativeZoom,
+                bearing = if (session.overview) 0.0 else mapBearing.toDouble(),
+                tilt = if (session.overview) 0.0 else look.tiltDegrees.toDouble(),
+                modifier = Modifier.fillMaxSize(),
+                styleUri = look.versatilesStyleUrl(c.dark),
+                routePoints = session.route.points,
+                showPosition = true,
+                followPosition = follow,
+                vehicleBitmap = marker?.asAndroidBitmap(),
+                vehicleBearing = mapBearing.toDouble(),
+                speedKmh = kmh,
+                steadyHeading = !onRoute,
+                interactive = interactive && !session.overview,
+                onCameraChanged = { latitude, longitude, zoom, bearing, tilt ->
+                    camera.syncNativeCamera(latitude, longitude, position.latitude, position.longitude, zoom, bearing, tilt)
+                },
+            )
+        } else {
+            MapCanvas(
+                store, mapLatitude, mapLongitude,
+                mapBearing, kmh, look, Modifier.fillMaxSize(), camera, steadyHeading = !onRoute,
+                fixedZoom = fit?.whole, interactive = interactive && !session.overview, navigation = true,
+                active = active, onTap = onTap,
+                turnAhead = onRoute && turnAhead(session.route, s),
+                route = session.route.points, routeDone = s?.let { it.point + it.fraction } ?: 0f,
+                focus = view, marker = marker, roadMarks = rememberMapCameras(d), crossStreets = rememberCrossStreets(look),
+            )
+        }
     }
 }
 
@@ -382,9 +418,10 @@ private fun CarView(d: Dependencies, session: DriveSession, modifier: Modifier, 
         val installed = packs.installed
         val cellLat = position?.let { Math.round(it.latitude * 1000) }
         val cellLon = position?.let { Math.round(it.longitude * 1000) }
-        val covered = remember(installed, cellLat, cellLon) {
-            position == null || installed.any { it.contains(position.latitude, position.longitude) }
-        }
+        val covered = look.provider == com.irvingguerra.litedash.feature.map.MapProvider.VERSATILES ||
+            remember(installed, cellLat, cellLon) {
+                position == null || installed.any { it.contains(position.latitude, position.longitude) }
+            }
         if (!covered) {
             val freeHeight = maxHeight - topDp - bottomDp
             Box(
@@ -409,13 +446,36 @@ private fun CarView(d: Dependencies, session: DriveSession, modifier: Modifier, 
                     LaneLayout(route.lanes, route.atM, m?.atM ?: 0.0, m?.lanes?.takeIf { near })
                 }
             }
-            MapCanvas(
-                store, if (onRoute) s.lat else position.latitude, if (onRoute) s.lon else position.longitude,
-                youBearing(d, session, s), kmh, look, Modifier.fillMaxSize(), camera, steadyHeading = !onRoute,
-                navigating = true, interactive = false, marker = marker, active = active,
-                route = session.route.points, routeDone = s?.let { it.point + it.fraction } ?: 0f, routeWidth = carDp.dp, lanes = lanes,
-                focus = guideFocus(0, bottomPx, constraints.maxHeight),
-            )
+            val mapLatitude = if (onRoute) s.lat else position.latitude
+            val mapLongitude = if (onRoute) s.lon else position.longitude
+            val mapBearing = youBearing(d, session, s) ?: 0f
+            if (look.provider == com.irvingguerra.litedash.feature.map.MapProvider.VERSATILES) {
+                VersaTilesMapSurface(
+                    latitude = mapLatitude,
+                    longitude = mapLongitude,
+                    zoom = guidedZoomLevel(kmh, look.guideZoom),
+                    bearing = mapBearing.toDouble(),
+                    tilt = look.tiltDegrees.toDouble(),
+                    modifier = Modifier.fillMaxSize(),
+                    styleUri = look.versatilesStyleUrl(c.dark),
+                    routePoints = session.route.points,
+                    showPosition = true,
+                    followPosition = active,
+                    vehicleBitmap = marker?.asAndroidBitmap(),
+                    vehicleBearing = mapBearing.toDouble(),
+                    speedKmh = kmh,
+                    steadyHeading = !onRoute,
+                    interactive = false,
+                )
+            } else {
+                MapCanvas(
+                    store, mapLatitude, mapLongitude,
+                    mapBearing, kmh, look, Modifier.fillMaxSize(), camera, steadyHeading = !onRoute,
+                    navigating = true, interactive = false, marker = marker, active = active,
+                    route = session.route.points, routeDone = s?.let { it.point + it.fraction } ?: 0f, routeWidth = carDp.dp, lanes = lanes,
+                    focus = guideFocus(0, bottomPx, constraints.maxHeight),
+                )
+            }
         }
         // La velocidad, grande, a la izquierda debajo de la vuelta; sin dato, una raya (no «0»: parecería que vas parado).
         Column(Modifier.align(Alignment.TopStart).padding(start = 20.dp, top = topDp + 8.dp)) {

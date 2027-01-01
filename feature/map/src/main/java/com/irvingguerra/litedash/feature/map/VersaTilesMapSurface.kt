@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -63,6 +64,8 @@ private const val VEHICLE_LAYER = "litedash-vehicle-icon"
 private const val VEHICLE_IMAGE = "litedash-vehicle-image"
 private const val DESTINATION_SOURCE = "litedash-destination-source"
 private const val DESTINATION_LAYER = "litedash-destination-pin"
+private const val GPS_CAMERA_TOP_PADDING_RATIO = 0.30f
+private const val GPS_ARROW_ICON_SCALE = 0.68f
 
 /**
  * VersaTiles-native renderer. Basemap, overlays, camera gestures and offline regions are owned
@@ -97,14 +100,18 @@ fun VersaTilesMapSurface(
     val shownLatitude = smoothed.latitude
     val shownLongitude = smoothed.longitude
     val shownBearing = smoothed.bearing?.toDouble() ?: bearing
-    val effectiveCameraLatitude = if (followPosition) shownLatitude else cameraLatitude
-    val effectiveCameraLongitude = if (followPosition) shownLongitude else cameraLongitude
+    val autoFollowAfterIdle = remember { mutableStateOf(false) }
+    val resumeFollowPending = remember { mutableStateOf(false) }
+    val userGestureActive = remember { mutableStateOf(false) }
+    // Stop GPS recentering as soon as a native gesture starts, not only after its idle callback.
+    val shouldFollowPosition = followPosition && (!userGestureActive.value || autoFollowAfterIdle.value)
+    val effectiveCameraLatitude = if (shouldFollowPosition) shownLatitude else cameraLatitude
+    val effectiveCameraLongitude = if (shouldFollowPosition) shownLongitude else cameraLongitude
     val context = LocalContext.current
     val lifecycleOwner = context.findLifecycleOwner()
     val mapRef = remember { mutableStateOf<MapLibreMap?>(null) }
     val appliedStyle = remember { mutableStateOf(styleUri) }
     val styleReady = remember { mutableStateOf(false) }
-    val userGestureActive = remember { mutableStateOf(false) }
     val cameraKey = remember { mutableStateOf<String?>(null) }
 
     // Serialize route geometry only when the route changes, not on each GPS update.
@@ -132,6 +139,7 @@ fun VersaTilesMapSurface(
     val mapView = remember(context) {
         MapLibre.getInstance(context.applicationContext)
         MapView(context).apply {
+            val nativeMapView = this
             onCreate(Bundle())
             getMapAsync { map ->
                 mapRef.value = map
@@ -140,12 +148,24 @@ fun VersaTilesMapSurface(
                 map.uiSettings.isRotateGesturesEnabled = interactive
                 map.uiSettings.isTiltGesturesEnabled = interactive
                 map.addOnCameraMoveStartedListener { reason ->
-                    userGestureActive.value =
-                        reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE
+                    val userGesture = reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE
+                    userGestureActive.value = userGesture
+                    if (userGesture) {
+                        // A new drag cancels the previous idle countdown and temporarily suspends GPS follow.
+                        resumeFollowPending.value = false
+                        autoFollowAfterIdle.value = false
+                    }
                 }
                 // The native SDK defaults to a 60-degree maximum pitch. Set it explicitly
                 // so the 3D setting is not silently clamped by the camera constraint.
                 map.setMaxPitchPreference(60.0)
+                // Shift the visible camera center downward so the GPS marker sits below screen center.
+                val applyGpsCameraPadding = {
+                    val height = nativeMapView.height
+                    if (height > 0) map.setPadding(0, (height * GPS_CAMERA_TOP_PADDING_RATIO).toInt(), 0, 0)
+                }
+                nativeMapView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyGpsCameraPadding() }
+                applyGpsCameraPadding()
                 map.addOnCameraIdleListener {
                     if (interactive && userGestureActive.value) {
                         val position = map.cameraPosition
@@ -159,6 +179,7 @@ fun VersaTilesMapSurface(
                             )
                         }
                     }
+                    if (interactive && userGestureActive.value) resumeFollowPending.value = true
                     userGestureActive.value = false
                 }
                 map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
@@ -179,12 +200,8 @@ fun VersaTilesMapSurface(
         factory = { mapView },
         update = {
             val map = mapRef.value ?: return@AndroidView
-            val key = cameraSignature(effectiveCameraLatitude, effectiveCameraLongitude, zoom, bearing, tilt) + "|" + followPosition
-            // MapLibre owns gestures. Only follow/recenter changes from LiteDash may move it again.
-            if (cameraKey.value != key) {
-                if (followPosition) map.cameraPosition = camera(cameraLatitude, cameraLongitude, zoom, bearing, tilt)
-                cameraKey.value = key
-            }
+            // Camera following is driven by the GPS effect below. Keep AndroidView.update
+            // focused on style changes so a native view rebind cannot leave the camera stale.
             if (appliedStyle.value != styleUri) {
                 appliedStyle.value = styleUri
                 styleReady.value = false
@@ -194,20 +211,58 @@ fun VersaTilesMapSurface(
                     installVersaTiles3dBuildings(style)
                     applyOverlays(style, latestOverlay.value)
                     styleReady.value = true
-                    if (followPosition) map.cameraPosition = camera(cameraLatitude, cameraLongitude, zoom, bearing, tilt)
+                    if (shouldFollowPosition) map.cameraPosition = camera(effectiveCameraLatitude, effectiveCameraLongitude, zoom, bearing, tilt)
                 }
             }
         },
     )
+
+    // Resume GPS follow five seconds after the last completed user gesture. A new gesture
+    // clears resumeFollowPending, cancelling and restarting this countdown.
+    LaunchedEffect(resumeFollowPending.value) {
+        if (resumeFollowPending.value) {
+            delay(5_000)
+            autoFollowAfterIdle.value = true
+            resumeFollowPending.value = false
+        }
+    }
+
+    // Keep the native MapLibre camera subscribed to every smoothed GPS fix. AndroidView.update
+    // is not a reliable GPS observer on its own when the native view is retained/rebound.
+    // When the user drags the map, followPosition becomes false and this effect stops moving it.
+    LaunchedEffect(
+        mapRef.value,
+        effectiveCameraLatitude,
+        effectiveCameraLongitude,
+        zoom,
+        bearing,
+        tilt,
+        shouldFollowPosition,
+        styleReady.value,
+    ) {
+        val map = mapRef.value
+        if (map != null && styleReady.value && shouldFollowPosition) {
+            val key = cameraSignature(effectiveCameraLatitude, effectiveCameraLongitude, zoom, bearing, tilt) + "|true"
+            if (cameraKey.value != key) {
+                map.cameraPosition = camera(effectiveCameraLatitude, effectiveCameraLongitude, zoom, bearing, tilt)
+                cameraKey.value = key
+            }
+        }
+    }
 
     LaunchedEffect(routeGeoJson, styleUri, styleReady.value) {
         if (styleReady.value) {
             mapRef.value?.style?.getSourceAs<GeoJsonSource>(ROUTE_SOURCE)?.setGeoJson(routeGeoJson)
         }
     }
-    LaunchedEffect(positionGeoJson, styleUri, styleReady.value) {
+    LaunchedEffect(positionGeoJson, shownBearing, styleUri, styleReady.value) {
         if (styleReady.value) {
-            mapRef.value?.style?.getSourceAs<GeoJsonSource>(POSITION_SOURCE)?.setGeoJson(positionGeoJson)
+            mapRef.value?.style?.let { style ->
+                style.getSourceAs<GeoJsonSource>(POSITION_SOURCE)?.setGeoJson(positionGeoJson)
+                // The arrow bitmap points north (0°); rotate it with the smoothed GPS heading.
+                // Map alignment keeps that heading in map coordinates while the camera follows it.
+                style.getLayerAs<SymbolLayer>(POSITION_LAYER)?.setProperties(iconRotate(shownBearing.toFloat()))
+            }
         }
     }
     LaunchedEffect(destinationGeoJson, styleUri, styleReady.value) {
@@ -317,7 +372,7 @@ private fun ensureOverlayLayers(style: Style, vehicleBitmap: Bitmap? = null) {
         style.addLayer(
             SymbolLayer(POSITION_LAYER, POSITION_SOURCE).withProperties(
                 iconImage(POSITION_IMAGE),
-                iconSize(1.0f),
+                iconSize(GPS_ARROW_ICON_SCALE),
                 iconRotate(0.0f),
                 iconAllowOverlap(true),
                 iconIgnorePlacement(true),

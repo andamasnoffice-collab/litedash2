@@ -12,7 +12,26 @@ enum class MapOrientation(val stored: String) { NORTH("north"), HEADING("heading
 enum class MapZoom(val stored: String, val level: Int?) { AUTO("auto", null), NEAR("near", 17), MID("mid", 16), FAR("far", 15) }
 
 /** Qué tan lejos se ve guiando: [drop] niveles más lejos que la cámara de la guía (Cerca = la de siempre; #70). */
-enum class GuideZoom(val stored: String, val drop: Int) { NEAR("near", 0), MID("mid", 1), FAR("far", 2) }
+enum class GuideZoom(val stored: String, val drop: Int) { AUTO("auto", 0), NEAR("near", 0), MID("mid", 1), FAR("far", 2) }
+
+/** Native MapLibre zoom for the four «Zoom al guiar» modes. Auto follows speed; the other modes stay fixed. */
+fun guidedZoomLevel(speedKmh: Float?, guideZoom: GuideZoom): Double {
+    val speed = (speedKmh ?: 0f).coerceAtLeast(0f)
+    return when (guideZoom) {
+        GuideZoom.AUTO -> {
+            // Auto moves farther away as speed increases, matching the OpenMaps navigation camera.
+            val speedDrop = when {
+                speed <= 15f -> 0.0
+                speed <= 40f -> 1.5
+                else -> 3.0
+            }
+            18.0 - speedDrop
+        }
+        GuideZoom.NEAR -> 18.0
+        GuideZoom.MID -> 17.0
+        GuideZoom.FAR -> 16.0
+    }
+}
 
 /** Qué tan grande va tu auto en el mapa (D#147): [scale] de lo que mide de fábrica ([markerWidthDp]). */
 enum class CarSize(val stored: String, val scale: Float) { SMALL("small", 0.5f), MEDIUM("medium", 0.75f), LARGE("large", 1f) }
@@ -81,7 +100,7 @@ data class MapLook(
     /** El tamaño de tu auto; Grande = el de siempre. */
     val carSize: CarSize = CarSize.LARGE,
     /** Guiando (widget, en grande y de fondo): Cerca (de fábrica), Medio o Lejos. */
-    val guideZoom: GuideZoom = GuideZoom.NEAR,
+    val guideZoom: GuideZoom = GuideZoom.AUTO,
     /** Los nombres de las calles que vas a cruzar, en globitos (de tus mapas bajados); apagado de fábrica. */
     val cross: Boolean = false,
 ) {
@@ -104,7 +123,7 @@ data class MapLook(
         "angle=$tiltDegrees".takeIf { tiltDegrees != 60 },
         "$YOU=$CAR".takeIf { car },
         carSize.takeIf { it != CarSize.LARGE }?.let { "$CAR_SIZE=${it.stored}" },
-        guideZoom.takeIf { it != GuideZoom.NEAR }?.let { "$GUIDE=${it.stored}" },
+        guideZoom.takeIf { it != GuideZoom.AUTO }?.let { "$GUIDE=${it.stored}" },
         "$CROSS=on".takeIf { cross },
     ).joinToString(";")
 
@@ -154,7 +173,7 @@ data class MapLook(
                 tiltDegrees = f["angle"]?.toIntOrNull()?.coerceIn(45, 80) ?: 60,
                 car = f[YOU] == CAR,
                 carSize = CarSize.entries.firstOrNull { it.stored == f[CAR_SIZE] } ?: CarSize.LARGE,
-                guideZoom = GuideZoom.entries.firstOrNull { it.stored == f[GUIDE] } ?: GuideZoom.NEAR,
+                guideZoom = GuideZoom.entries.firstOrNull { it.stored == f[GUIDE] } ?: GuideZoom.AUTO,
                 cross = f[CROSS] == "on",
             )
         }
