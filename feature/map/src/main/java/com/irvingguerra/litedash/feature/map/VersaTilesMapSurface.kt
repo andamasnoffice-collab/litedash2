@@ -64,7 +64,7 @@ private const val VEHICLE_LAYER = "litedash-vehicle-icon"
 private const val VEHICLE_IMAGE = "litedash-vehicle-image"
 private const val DESTINATION_SOURCE = "litedash-destination-source"
 private const val DESTINATION_LAYER = "litedash-destination-pin"
-private const val GPS_CAMERA_TOP_PADDING_RATIO = 0.18f
+private const val GPS_CAMERA_TOP_PADDING_RATIO = 0.30f
 private const val GPS_ARROW_ICON_SCALE = 0.68f
 
 /**
