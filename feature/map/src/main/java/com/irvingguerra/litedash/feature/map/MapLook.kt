@@ -12,7 +12,7 @@ enum class MapOrientation(val stored: String) { NORTH("north"), HEADING("heading
 enum class MapZoom(val stored: String, val level: Int?) { AUTO("auto", null), NEAR("near", 17), MID("mid", 16), FAR("far", 15) }
 
 /** Qué tan lejos se ve guiando: [drop] niveles más lejos que la cámara de la guía (Cerca = la de siempre; #70). */
-enum class GuideZoom(val stored: String, val drop: Int?) { AUTO("auto", null), NEAR("near", 0), MID("mid", 1), FAR("far", 2) }
+enum class GuideZoom(val stored: String, val drop: Int) { AUTO("auto", 0), NEAR("near", 0), MID("mid", 1), FAR("far", 2) }
 
 /** Native MapLibre zoom for the four «Zoom al guiar» modes. Auto follows speed; the other modes stay fixed. */
 fun guidedZoomLevel(speedKmh: Float?, guideZoom: GuideZoom): Double {
