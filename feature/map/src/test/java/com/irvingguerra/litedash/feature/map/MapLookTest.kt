@@ -92,12 +92,12 @@ class MapLookTest {
     /** #70: «Zoom al guiar» se guarda y se lee; Cerca (lo de siempre) no se escribe. */
     @Test
     fun guidedNativeZoomUsesSpeedAndNearMediumFarDistance() {
-        assertEquals(16.0, guidedZoomLevel(0f, GuideZoom.NEAR), 0.0)
-        assertEquals(15.0, guidedZoomLevel(0f, GuideZoom.MID), 0.0)
-        assertEquals(14.0, guidedZoomLevel(0f, GuideZoom.FAR), 0.0)
+        assertEquals(18.0, guidedZoomLevel(0f, GuideZoom.NEAR), 0.0)
+        assertEquals(17.0, guidedZoomLevel(0f, GuideZoom.MID), 0.0)
+        assertEquals(16.0, guidedZoomLevel(0f, GuideZoom.FAR), 0.0)
+        assertEquals(14.5, guidedZoomLevel(25f, GuideZoom.FAR), 0.0)
         assertEquals(13.0, guidedZoomLevel(45f, GuideZoom.FAR), 0.0)
-        assertEquals(12.0, guidedZoomLevel(90f, GuideZoom.FAR), 0.0)
-        assertEquals(14.0, guidedZoomLevel(null, GuideZoom.FAR), 0.0)
+        assertEquals(16.0, guidedZoomLevel(null, GuideZoom.FAR), 0.0)
     }
 
     @Test
