@@ -1103,7 +1103,9 @@ private fun MapLookOptions(look: MapLook, guideCarView: Boolean, set: (MapLook) 
     Label(stringResource(R.string.map_guide_zoom), Typography.label, c.textMuted)
     Segmented(
         listOf(
-            GuideZoom.NEAR to stringResource(R.string.map_zoom_near), GuideZoom.MID to stringResource(R.string.map_zoom_mid),
+            GuideZoom.AUTO to stringResource(R.string.map_zoom_auto),
+            GuideZoom.NEAR to stringResource(R.string.map_zoom_near),
+            GuideZoom.MID to stringResource(R.string.map_zoom_mid),
             GuideZoom.FAR to stringResource(R.string.map_zoom_far),
         ),
         look.guideZoom, { set(look.copy(guideZoom = it)) },
