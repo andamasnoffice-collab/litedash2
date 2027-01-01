@@ -331,9 +331,9 @@ private fun ArrowView(
         if (look.provider == com.irvingguerra.litedash.feature.map.MapProvider.VERSATILES) {
             val follow = active && camera.following && !session.overview
             val speedZoom = guidedZoomLevel(kmh, look.guideZoom)
-            val nativeZoom = fit?.whole?.toDouble()
-                ?: if (follow) speedZoom
-                else camera.nativeZoomLevel ?: look.zoom.level?.toDouble() ?: guidedZoomLevel(kmh, GuideZoom.NEAR)
+            // Keep the configured guide zoom ready even while the user temporarily drags;
+            // VersaTiles applies it again when its five-second auto-follow resumes.
+            val nativeZoom = fit?.whole?.toDouble() ?: speedZoom
             VersaTilesMapSurface(
                 latitude = mapLatitude,
                 longitude = mapLongitude,
