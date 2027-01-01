@@ -418,9 +418,10 @@ private fun CarView(d: Dependencies, session: DriveSession, modifier: Modifier, 
         val installed = packs.installed
         val cellLat = position?.let { Math.round(it.latitude * 1000) }
         val cellLon = position?.let { Math.round(it.longitude * 1000) }
-        val covered = remember(installed, cellLat, cellLon) {
-            position == null || installed.any { it.contains(position.latitude, position.longitude) }
-        }
+        val covered = look.provider == com.irvingguerra.litedash.feature.map.MapProvider.VERSATILES ||
+            remember(installed, cellLat, cellLon) {
+                position == null || installed.any { it.contains(position.latitude, position.longitude) }
+            }
         if (!covered) {
             val freeHeight = maxHeight - topDp - bottomDp
             Box(
@@ -445,13 +446,36 @@ private fun CarView(d: Dependencies, session: DriveSession, modifier: Modifier, 
                     LaneLayout(route.lanes, route.atM, m?.atM ?: 0.0, m?.lanes?.takeIf { near })
                 }
             }
-            MapCanvas(
-                store, if (onRoute) s.lat else position.latitude, if (onRoute) s.lon else position.longitude,
-                youBearing(d, session, s), kmh, look, Modifier.fillMaxSize(), camera, steadyHeading = !onRoute,
-                navigating = true, interactive = false, marker = marker, active = active,
-                route = session.route.points, routeDone = s?.let { it.point + it.fraction } ?: 0f, routeWidth = carDp.dp, lanes = lanes,
-                focus = guideFocus(0, bottomPx, constraints.maxHeight),
-            )
+            val mapLatitude = if (onRoute) s.lat else position.latitude
+            val mapLongitude = if (onRoute) s.lon else position.longitude
+            val mapBearing = youBearing(d, session, s) ?: 0f
+            if (look.provider == com.irvingguerra.litedash.feature.map.MapProvider.VERSATILES) {
+                VersaTilesMapSurface(
+                    latitude = mapLatitude,
+                    longitude = mapLongitude,
+                    zoom = guidedZoomLevel(kmh, look.guideZoom),
+                    bearing = mapBearing.toDouble(),
+                    tilt = look.tiltDegrees.toDouble(),
+                    modifier = Modifier.fillMaxSize(),
+                    styleUri = look.versatilesStyleUrl(c.dark),
+                    routePoints = session.route.points,
+                    showPosition = true,
+                    followPosition = active,
+                    vehicleBitmap = marker?.asAndroidBitmap(),
+                    vehicleBearing = mapBearing.toDouble(),
+                    speedKmh = kmh,
+                    steadyHeading = !onRoute,
+                    interactive = false,
+                )
+            } else {
+                MapCanvas(
+                    store, mapLatitude, mapLongitude,
+                    mapBearing, kmh, look, Modifier.fillMaxSize(), camera, steadyHeading = !onRoute,
+                    navigating = true, interactive = false, marker = marker, active = active,
+                    route = session.route.points, routeDone = s?.let { it.point + it.fraction } ?: 0f, routeWidth = carDp.dp, lanes = lanes,
+                    focus = guideFocus(0, bottomPx, constraints.maxHeight),
+                )
+            }
         }
         // La velocidad, grande, a la izquierda debajo de la vuelta; sin dato, una raya (no «0»: parecería que vas parado).
         Column(Modifier.align(Alignment.TopStart).padding(start = 20.dp, top = topDp + 8.dp)) {
