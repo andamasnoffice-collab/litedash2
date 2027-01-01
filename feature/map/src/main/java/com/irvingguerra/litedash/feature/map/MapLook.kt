@@ -14,15 +14,16 @@ enum class MapZoom(val stored: String, val level: Int?) { AUTO("auto", null), NE
 /** Qué tan lejos se ve guiando: [drop] niveles más lejos que la cámara de la guía (Cerca = la de siempre; #70). */
 enum class GuideZoom(val stored: String, val drop: Int) { NEAR("near", 0), MID("mid", 1), FAR("far", 2) }
 
-/** Native MapLibre zoom equivalent of the OpenMaps navigation distance setting. */
+/** Native MapLibre zoom equivalent of OpenMaps' speed-based camera and Near / Medium / Far setting. */
 internal fun guidedZoomLevel(speedKmh: Float?, guideZoom: GuideZoom): Double {
     val speed = (speedKmh ?: 0f).coerceAtLeast(0f)
-    val base = when {
-        speed >= 80f -> 14.0
-        speed >= 40f -> 15.0
-        else -> 16.0
+    // OpenMaps starts one level beyond its source max zoom, then eases back with speed.
+    val speedDrop = when {
+        speed <= 15f -> 0.0
+        speed <= 40f -> 1.5
+        else -> 3.0
     }
-    return base - guideZoom.drop
+    return 18.0 - speedDrop - guideZoom.drop
 }
 
 /** Qué tan grande va tu auto en el mapa (D#147): [scale] de lo que mide de fábrica ([markerWidthDp]). */
