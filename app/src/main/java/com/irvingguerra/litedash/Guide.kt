@@ -88,6 +88,8 @@ import com.irvingguerra.litedash.feature.map.ManeuverType
 import com.irvingguerra.litedash.feature.map.MapCamera
 import com.irvingguerra.litedash.feature.map.MapCanvas
 import com.irvingguerra.litedash.feature.map.MapLook
+import com.irvingguerra.litedash.feature.map.GuideZoom
+import com.irvingguerra.litedash.feature.map.guidedZoomLevel
 import com.irvingguerra.litedash.feature.map.MapOrientation
 import com.irvingguerra.litedash.feature.map.MapPacks
 import com.irvingguerra.litedash.feature.map.MapZoom
@@ -327,15 +329,11 @@ private fun ArrowView(
         val mapLongitude = if (onRoute) s.lon else position.longitude
         val mapBearing = youBearing(d, session, s) ?: 0f
         if (look.provider == com.irvingguerra.litedash.feature.map.MapProvider.VERSATILES) {
-            val speedZoom = when {
-                kmh != null && kmh >= 80f -> 14.0
-                kmh != null && kmh >= 40f -> 15.0
-                else -> 16.0
-            }
             val follow = active && camera.following && !session.overview
+            val speedZoom = guidedZoomLevel(kmh, look.guideZoom)
             val nativeZoom = fit?.whole?.toDouble()
-                ?: if (follow) speedZoom - look.guideZoom.drop
-                else camera.nativeZoomLevel ?: look.zoom.level?.toDouble() ?: speedZoom
+                ?: if (follow) speedZoom
+                else camera.nativeZoomLevel ?: look.zoom.level?.toDouble() ?: guidedZoomLevel(kmh, GuideZoom.NEAR)
             VersaTilesMapSurface(
                 latitude = mapLatitude,
                 longitude = mapLongitude,
