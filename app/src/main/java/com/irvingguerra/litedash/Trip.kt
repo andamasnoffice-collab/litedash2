@@ -137,7 +137,7 @@ internal fun LocationManager.newestLastKnown(providers: List<String>): Location?
  * con la pantalla en otra app ni en segundo plano. Con solo la ubicación aproximada (o en pantallas
  * sin antena GPS) usa la red: mueve el punto del mapa, pero no da velocidad ni rumbo ni suma al viaje.
  */
-class TripRepository(private val context: Context, private val bus: VehicleBus) {
+class TripRepository(private val context: Context, private val bus: VehicleBus, val sessionStartedAt: Long = System.currentTimeMillis()) {
     /** km/h del GPS; null = sin señal todavía. Las piezas leen la velocidad del bus (el OBD gana). */
     private var speedKmh: Float? = null
     var bearing by mutableStateOf<Float?>(null)
@@ -148,9 +148,6 @@ class TripRepository(private val context: Context, private val bus: VehicleBus) 
     /** El viaje tal como va (puede haber terminado: ver [current]). */
     internal var leg by mutableStateOf(TripLeg())
         private set
-
-    /** Inicio de la sesión de LiteDash/headunit: el contador no espera al primer movimiento GPS. */
-    val sessionStartedAt: Long = System.currentTimeMillis()
 
     /** Resumen local de viajes cerrados durante esta ejecución, independiente de la sincronización opcional. */
     internal var widgetTrips by mutableStateOf<List<PastTrip>>(emptyList())
