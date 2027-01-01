@@ -531,7 +531,8 @@ private fun LiveMap(
                 destination = pin,
                 // Keep route-fit and manually chosen zoom fixed. While guiding, apply the
                 // same Near / Medium / Far distance offset used by the OpenMaps renderer.
-                zoom = fixedZoom?.toDouble() ?: look.zoom.level?.toDouble() ?: guidedZoomLevel(kmh, if (navigating) look.guideZoom else GuideZoom.NEAR),
+                zoom = fixedZoom?.toDouble() ?: if (navigating) guidedZoomLevel(kmh, look.guideZoom)
+                    else look.zoom.level?.toDouble() ?: guidedZoomLevel(kmh, GuideZoom.NEAR),
                 bearing = camera.turn.toDouble(),
                 tilt = if (look.tilted) look.tiltDegrees.toDouble() else 0.0,
                 modifier = Modifier.fillMaxSize(),
