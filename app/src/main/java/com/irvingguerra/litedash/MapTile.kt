@@ -645,7 +645,7 @@ internal fun MapBackdrop(d: Dependencies, focus: Rect?, covered: Boolean, guide:
         } else focus
         val mapLatitude = if (onRoute) s.lat else position.latitude
         val mapLongitude = if (onRoute) s.lon else position.longitude
-        val nativeZoom = if (guiding && camera.following) guidedZoomLevel(kmh, look.guideZoom)
+        val nativeZoom = if (guiding) guidedZoomLevel(kmh, look.guideZoom)
             else camera.nativeZoomLevel ?: look.zoom.level?.toDouble() ?: 16.0
         val nativeBearing = when {
             guiding -> (youBearing(d, session, s) ?: (d.trip.bearing ?: 0f)).toDouble()
