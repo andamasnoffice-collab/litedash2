@@ -41,6 +41,9 @@ private const val MOVING_KMH = 10f
  * dividida y el servicio de avisos (este solo si ya existen). Todo es perezoso.
  */
 class LiteDashApp : Application() {
+    /** Captura el inicio del proceso antes de crear dependencias perezosas. */
+    private val headunitSessionStartedAt = System.currentTimeMillis()
+
     /** El enlace con el celular: aparte para saber si ya existe sin crearlo ([phoneIfCreated]). */
     private val phoneLazy = lazy {
         val d = dependencies
@@ -109,7 +112,7 @@ class LiteDashApp : Application() {
             weather = WeatherRepository(this, prefs),
             // Los viajes solo se guardan con un celular vinculado (para verlos ahí); el enlace existe si lo hay (lo arma
             // MainActivity al verse) y su «vinculado» es estado en memoria: vincular con la app abierta empieza a guardar.
-            trip = TripRepository(this, bus).apply { keepsHistory = { keepsTripHistory(prefs.tripHistory, phoneIfCreated()?.paired == true) } },
+            trip = TripRepository(this, bus, headunitSessionStartedAt).apply { keepsHistory = { keepsTripHistory(prefs.tripHistory, phoneIfCreated()?.paired == true) } },
             reminders = ReminderRepository(this),
             wheel = WheelKeys(this, prefs),
             stats = Stats(this) { prefs.stats },
