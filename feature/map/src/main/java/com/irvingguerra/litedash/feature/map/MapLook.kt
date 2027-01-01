@@ -15,7 +15,7 @@ enum class MapZoom(val stored: String, val level: Int?) { AUTO("auto", null), NE
 enum class GuideZoom(val stored: String, val drop: Int) { NEAR("near", 0), MID("mid", 1), FAR("far", 2) }
 
 /** Native MapLibre zoom equivalent of OpenMaps' speed-based camera and Near / Medium / Far setting. */
-internal fun guidedZoomLevel(speedKmh: Float?, guideZoom: GuideZoom): Double {
+fun guidedZoomLevel(speedKmh: Float?, guideZoom: GuideZoom): Double {
     val speed = (speedKmh ?: 0f).coerceAtLeast(0f)
     // OpenMaps starts one level beyond its source max zoom, then eases back with speed.
     val speedDrop = when {
