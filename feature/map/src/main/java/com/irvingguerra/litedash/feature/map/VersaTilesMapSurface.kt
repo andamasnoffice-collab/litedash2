@@ -104,7 +104,7 @@ fun VersaTilesMapSurface(
     val resumeFollowPending = remember { mutableStateOf(false) }
     val userGestureActive = remember { mutableStateOf(false) }
     // Stop GPS recentering as soon as a native gesture starts, not only after its idle callback.
-    val shouldFollowPosition = (followPosition && !userGestureActive.value) || autoFollowAfterIdle.value
+    val shouldFollowPosition = followPosition && (!userGestureActive.value || autoFollowAfterIdle.value)
     val effectiveCameraLatitude = if (shouldFollowPosition) shownLatitude else cameraLatitude
     val effectiveCameraLongitude = if (shouldFollowPosition) shownLongitude else cameraLongitude
     val context = LocalContext.current
