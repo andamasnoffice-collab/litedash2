@@ -165,6 +165,7 @@ fun VersaTilesMapSurface(
                     if (height > 0) map.setPadding(0, (height * GPS_CAMERA_TOP_PADDING_RATIO).toInt(), 0, 0)
                 }
                 nativeMapView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyGpsCameraPadding() }
+                applyGpsCameraPadding()
                 map.addOnCameraIdleListener {
                     if (interactive && userGestureActive.value) {
                         val position = map.cameraPosition
